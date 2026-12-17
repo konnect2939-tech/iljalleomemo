@@ -120,9 +120,10 @@ const Api = (() => {
     },
     removeTemplate(id) { const x = findTpl(id); if (x) { x.deleted_at = x.updated_at = now(); persistTpl(); wrote('templates', x); } },
     // 예시 템플릿은 처음 한 번만 (저장소 키가 한 번도 없었을 때) → 지워도 다시 생기지 않음
-    seedTemplate(fields) {
+    // shortcut: 새 브라우저에서 로그인 전에 템플릿 창을 열면 예시가 만들어지고, 로그인 시 업로드돼 계정의 예시와 겹칠 수 있음 (사용자가 늘면 업로드 전 안 고친 예시 제외)
+    seedTemplates(list) {
       if (localStorage.getItem(TPL_KEY) !== null) return;
-      this.createTemplate(fields);
+      for (const fields of list) this.createTemplate(fields);
     },
     onTemplatesChange(cb) { listeners[TPL_KEY].push(cb); },
 

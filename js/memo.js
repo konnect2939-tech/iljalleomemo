@@ -6,10 +6,11 @@
   const TASK_RE = /^(\s*(?:[-*+]|\d+\.)\s+\[)([ xX])(\])/gm;
   const THEMES = ['system', 'light', 'dark'];
   const narrow = matchMedia('(max-width: 720px)');
-  // 메모 본문 폰트: 기본 = 기기 글꼴(내려받기 없음), 나머지는 고를 때만 Google Fonts에서 받음 (오프라인이면 기본 글꼴로 보임)
+  // 메모 본문 폰트: 기본 = 기기 글꼴(내려받기 없음), 나머지는 고를 때만 받음 (오프라인이면 기본 글꼴로 보임)
   const SYSTEM_FONT = 'system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
   const FONTS = {
-    system: { css: '"GangwonEduAll", ' + SYSTEM_FONT }, // 기본 = 화면 글꼴(강원교육모두체, 앱에 포함)
+    system: { css: SYSTEM_FONT },
+    gangwon: { css: '"GangwonEduAll", ' + SYSTEM_FONT }, // 앱에 포함된 파일, 고를 때만 받음 (style.css @font-face)
     gothic: { css: '"Nanum Gothic", ' + SYSTEM_FONT, url: 'Nanum+Gothic:wght@400;700' },
     myeongjo: { css: '"Nanum Myeongjo", serif', url: 'Nanum+Myeongjo:wght@400;700' },
     round: { css: '"Gowun Dodum", ' + SYSTEM_FONT, url: 'Gowun+Dodum' },
@@ -96,7 +97,7 @@
     for (const [g, n] of tags) chip(`#${g} ${n}`, g);
   }
 
-  // 폴더 줄: [전체 N] [📁 회사 N] … [✎](고른 폴더 관리) [+ 폴더]. 폴더는 선택 기능 (결정 0006)
+  // 폴더 줄: [전체 N] [📁 회사 N] … [✎](고른 폴더 관리) [＋](이 폴더에 새 메모) [+ 폴더]. 폴더는 선택 기능 (결정 0006)
   function renderFolders() {
     const bar = $('folder-bar');
     const all = visible();
@@ -130,10 +131,12 @@
         const active = filters.folder === f.id;
         const c = folderChip(f, i, active);
         if (!active) return [c];
-        // 고른 폴더는 같은 줄 오른쪽에 ✎ 관리 버튼
+        // 고른 폴더는 같은 줄 오른쪽에 ✎ 관리 · ＋ 이 폴더에 새 메모 (newMemo가 고른 폴더에 넣음)
         const row = document.createElement('div');
         row.className = 'folder-row';
-        row.append(c, chip('✎', async () => { await Folders.manage(f); renderList(); renderMeta(); }, false, t('folderManage')));
+        row.append(c,
+          chip('✎', async () => { await Folders.manage(f); renderList(); renderMeta(); }, false, t('folderManage')),
+          chip('＋', () => newMemo(), false, t('folderNewMemo', { name: f.name })));
         return [row];
       }),
       add);
@@ -196,8 +199,12 @@
     const all = visible();
     const memos = Search.filter(all, filters);
     const make = (tag, cls, text) => { const s = document.createElement(tag); s.className = cls; if (text != null) s.textContent = text; return s; };
-    $('memo-list').replaceChildren(...memos.map(m => {
+    const folderIds = Api.listFolders().map(f => f.id);
+    const pinnedN = memos.filter(m => m.pinned).length; // Search.filter가 고정 메모를 맨 위로 정렬
+    $('memo-list').replaceChildren(...memos.flatMap((m, i) => {
       const li = make('li', 'swipe-row');
+      // 고정 메모가 있으면 "고정됨" · "메모" 묶음 제목
+      const head = pinnedN && (i === 0 ? t('pinnedGroup') : i === pinnedN ? t('notesGroup') : null);
       // 밀었을 때 뒤에서 보이는 버튼들 (키보드·스크린리더는 ⋯ 메뉴 사용)
       const acts = make('div', 'swipe-actions');
       acts.setAttribute('aria-hidden', 'true');
@@ -212,6 +219,8 @@
       if (m.id === ui.currentId) b.setAttribute('aria-current', 'true');
       const folder = !filters.folder && m.folder_id && Api.getFolder(m.folder_id);
       const title = make('span', 'title');
+      const fi = folderIds.indexOf(m.folder_id);
+      if (fi >= 0) title.append(make('span', `dot fc-${fi % 5}`)); // 폴더 색 (왼쪽 폴더 줄 아이콘과 같은 색)
       title.append(make('span', 'title-text', (m.pinned ? '📌 ' : '') + (m.locked ? '🔒 ' : '') + displayTitle(m)));
       if (m.id === ui.currentId) title.append(make('span', 'badge', t('memoOpenBadge')));
       b.append(
@@ -225,7 +234,7 @@
       };
       bindSwipe(li, b, m);
       li.append(acts, pin, b);
-      return li;
+      return head ? [make('li', 'group-name', head), li] : [li];
     }));
     $('empty-list').hidden = memos.length > 0;
     $('empty-list').textContent = !all.length ? t('emptyList') : filters.folder && !filters.query.trim() ? t('emptyFolder') : t('emptySearch');

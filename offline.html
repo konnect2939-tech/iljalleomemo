@@ -3,19 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#FFFDF6">
+<meta name="theme-color" content="#FFFFFF">
 <title>일잘러메모</title>
 <link rel="icon" href="icons/favicon-32.png">
 <link rel="stylesheet" href="css/style.css">
 <style>
   /* 오프라인 안내: 앱과 같은 디자인, 가운데 카드 하나 */
-  .offline { flex: 1; display: grid; place-items: center; padding: 1.5rem; padding-bottom: calc(1.5rem + env(safe-area-inset-bottom));
-    background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px); background-size: 22px 22px; }
+  .offline { flex: 1; display: grid; place-items: center; padding: 1.5rem; padding-bottom: calc(1.5rem + env(safe-area-inset-bottom)); }
   .offline-card { width: min(24rem, 100%); display: flex; flex-direction: column; gap: 0.875rem; padding: 1.5rem;
-    background: var(--yellow); color: var(--ink); border: 2px solid var(--ink); border-radius: 14px; box-shadow: 3px 3px 0 var(--shadow); }
-  .offline-card h1 { margin: 0; font-size: 1.4rem; font-weight: 800; }
-  .offline-card p { margin: 0; line-height: 1.6; }
-  .offline-card button { align-self: flex-start; background: var(--cream); color: var(--ink); border-color: var(--ink); }
+    background: var(--panel); color: var(--text); border-radius: 24px; }
+  .offline-card h1 { margin: 0; font-size: 1.375rem; font-weight: 700; letter-spacing: -0.02em; }
+  .offline-card p { margin: 0; line-height: 1.6; color: var(--sub); }
+  .offline-card button { align-self: flex-start; }
 </style>
 </head>
 <body>
@@ -23,7 +22,7 @@
   <div class="offline-card">
     <h1 data-i18n="offlineTitle">인터넷에 연결되어 있지 않아요</h1>
     <p data-i18n="offlineBody">이 화면은 아직 기기에 저장되지 않았어요. 인터넷이 연결되면 다시 열어 주세요. 이미 쓴 메모는 기기 안에 그대로 있어요.</p>
-    <button type="button" id="retry" data-i18n="offlineRetry">다시 시도</button>
+    <button type="button" id="retry" class="primary" data-i18n="offlineRetry">다시 시도</button>
   </div>
 </main>
 <script>

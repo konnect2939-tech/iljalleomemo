@@ -152,7 +152,10 @@ const Templates = (() => {
   // cb(content): 고른 템플릿 본문을 받아 메모에 채움
   function open(cb) {
     onPick = cb;
-    try { Api.seedTemplate({ name: t('tplExampleName'), content: t('template') }); } catch { /* 저장 공간 부족이면 예시 없이 */ }
+    // 예시: 해결 기록 · 회의록 · 점검 체크리스트 · 하루 정리 · 서식 안내 (언어 파일의 이름·본문 키)
+    const examples = [['tplExampleName', 'template'], ['tplMeetingName', 'tplMeeting'], ['tplCheckName', 'tplCheck'],
+      ['tplDailyName', 'tplDaily'], ['tplGuideName', 'tplGuide']].map(([n, c]) => ({ name: t(n), content: t(c) }));
+    try { Api.seedTemplates(examples); } catch { /* 저장 공간 부족이면 예시 없이 */ }
     if (!watching) {
       watching = true;
       // 다른 탭에서 바뀌면 목록 화면만 새로 그림 (작성 중인 폼은 건드리지 않음)
