@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>메모</title>
+<title>일잘러메모</title>
 <!-- PWA: 홈 화면에 설치 (앱 이름·아이콘·색) -->
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#FFFDF6">
@@ -12,13 +12,13 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="메모">
-<link rel="stylesheet" href="css/style.css?v=c7dbc8e">
+<meta name="apple-mobile-web-app-title" content="일잘러메모">
+<link rel="stylesheet" href="css/style.css?v=9bf6d42">
 </head>
 <body>
 <header class="topbar">
   <button id="btn-back" class="icon only-mobile" data-i18n-title="back">←</button>
-  <h1 class="brand" data-i18n="appName">메모</h1>
+  <h1 class="brand" data-i18n="appName">일잘러메모</h1>
   <input id="search" type="search" autocomplete="off" data-i18n-ph="searchPlaceholder" data-i18n-title="searchPlaceholder">
   <button id="btn-new" class="primary" data-i18n-title="newMemoHint"><span data-i18n="newMemo"></span></button>
   <button id="btn-tpl" class="tpl-top" data-i18n="tplButton" data-i18n-title="tplButtonHint"></button>
@@ -44,7 +44,6 @@
 
 <main class="layout">
   <aside class="sidebar">
-    <p id="week-count" class="week-count"></p>
     <details class="filters" id="filters">
       <summary data-i18n="filters"></summary>
       <div class="filter-row">
@@ -64,6 +63,7 @@
     <div id="tag-bar" class="tag-bar" hidden></div>
     <ul id="memo-list" class="memo-list"></ul>
     <p id="empty-list" class="empty" hidden></p>
+    <button id="btn-trash" class="trash-btn" type="button"></button>
   </aside>
 
   <section class="editor">
@@ -152,6 +152,12 @@
   <div id="folder-body" class="tpl-body"></div>
 </dialog>
 
+<dialog id="trash-dialog" class="lock-dialog tpl-dialog" aria-labelledby="trash-title">
+  <form method="dialog" class="lock-close"><button data-i18n-title="close">✕</button></form>
+  <h2 id="trash-title"></h2>
+  <div id="trash-body" class="tpl-body"></div>
+</dialog>
+
 <dialog id="lock-dialog" class="lock-dialog">
   <form method="dialog" class="lock-close"><button data-i18n-title="close">✕</button></form>
   <h2 id="lock-title"></h2>
@@ -199,20 +205,21 @@
 </div>
 <div id="toast" class="toast" role="status" aria-live="polite"><span id="toast-msg"></span><button id="toast-action" hidden></button></div>
 
-<script src="js/vendor/marked.min.js?v=c7dbc8e"></script>
-<script src="js/vendor/purify.min.js?v=c7dbc8e"></script>
-<script src="js/api.js?v=c7dbc8e"></script>
-<script src="js/search.js?v=c7dbc8e"></script>
-<script src="js/import.js?v=c7dbc8e"></script>
-<script src="js/i18n.js?v=c7dbc8e"></script>
-<script src="js/lock.js?v=c7dbc8e"></script>
-<script src="js/vendor/supabase.js?v=c7dbc8e"></script>
-<script src="js/config.js?v=c7dbc8e"></script>
-<script src="js/auth.js?v=c7dbc8e"></script>
-<script src="js/sync.js?v=c7dbc8e"></script>
-<script src="js/templates.js?v=c7dbc8e"></script>
-<script src="js/folders.js?v=c7dbc8e"></script>
-<script src="js/pwa.js?v=c7dbc8e"></script>
-<script src="js/memo.js?v=c7dbc8e"></script>
+<script src="js/vendor/marked.min.js?v=9bf6d42"></script>
+<script src="js/vendor/purify.min.js?v=9bf6d42"></script>
+<script src="js/api.js?v=9bf6d42"></script>
+<script src="js/search.js?v=9bf6d42"></script>
+<script src="js/import.js?v=9bf6d42"></script>
+<script src="js/i18n.js?v=9bf6d42"></script>
+<script src="js/lock.js?v=9bf6d42"></script>
+<script src="js/vendor/supabase.js?v=9bf6d42"></script>
+<script src="js/config.js?v=9bf6d42"></script>
+<script src="js/auth.js?v=9bf6d42"></script>
+<script src="js/sync.js?v=9bf6d42"></script>
+<script src="js/templates.js?v=9bf6d42"></script>
+<script src="js/folders.js?v=9bf6d42"></script>
+<script src="js/trash.js?v=9bf6d42"></script>
+<script src="js/pwa.js?v=9bf6d42"></script>
+<script src="js/memo.js?v=9bf6d42"></script>
 </body>
 </html>

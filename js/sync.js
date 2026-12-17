@@ -1,7 +1,7 @@
 // 동기화: 로그인한 사용자만. 브라우저에 먼저 저장 → "올릴 목록"에 넣고 → Supabase에 올림 (결정 0004)
 // 로그인 안 했으면 아무것도 하지 않음 (Supabase 접속 없음, 결정 0002)
 const Sync = (() => {
-  const PENDING_KEY = 'memo.v1.pending';   // { memos: {id: 기록}, templates: {…}, folders: {…} } 아직 못 올린 것
+  const PENDING_KEY = 'memo.v1.pending';   // { memos: {id: 기록}, templates: {…}, folders: {…}, erase: {id: true} } 아직 못 올린 것
   const STATE_KEY = 'memo.v1.sync';        // { userId, pulled: { memos: 시각, templates: 시각 } }
   const COLS = {
     memos: ['id', 'content', 'title', 'tags', 'pinned', 'locked', 'source', 'external_id', 'template_id', 'folder_id', 'created_at', 'updated_at', 'deleted_at'],
@@ -14,6 +14,7 @@ const Sync = (() => {
   const readJson = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch { return d; } };
   let pending = readJson(PENDING_KEY, {});
   for (const t of TABLES) pending[t] ||= {}; // 표가 늘어도(폴더) 예전에 저장된 목록과 호환
+  pending.erase ||= {}; // 휴지통에서 영구 삭제한 메모 id → 서버에서 행을 지움
   let state = readJson(STATE_KEY, { userId: null, pulled: {} });
   const savePending = () => localStorage.setItem(PENDING_KEY, JSON.stringify(pending));
   const saveState = () => localStorage.setItem(STATE_KEY, JSON.stringify(state));
@@ -44,6 +45,15 @@ const Sync = (() => {
     push();
   }
 
+  // 영구 삭제: 올릴 목록에서 빼고(다시 생기지 않게) 지울 목록에 넣음
+  function enqueueErase(table, id) {
+    delete pending[table][id];
+    pending.erase[id] = true;
+    if (pushing) again = true;
+    try { savePending(); } catch { /* 무시: 서버에는 삭제 표시(deleted_at)로 남아 30일 휴지통 규칙을 따름 */ }
+    push();
+  }
+
   // 올릴 목록 전부 upsert. 실패하면 목록에 남겨 두고 다음에 다시 (온라인 복귀·다음 저장·탭 다시 보기)
   function push() {
     if (!sb || pushing) return pushing;
@@ -56,6 +66,13 @@ const Sync = (() => {
         // 올리는 동안 다시 바뀐 것은 남겨 둠
         for (const r of rows) if (pending[table][r.id]?.updated_at === r.updated_at) delete pending[table][r.id];
         savePending();
+      }
+      // 영구 삭제는 올리기 뒤에 (같은 메모를 막 올린 경우에도 결국 지워지게)
+      const ids = Object.keys(pending.erase);
+      if (ids.length && navigator.onLine) {
+        const { error } = await sb.from('memos').delete().in('id', ids);
+        if (error) console.warn('[sync] erase', error.message);
+        else { for (const id of ids) delete pending.erase[id]; savePending(); }
       }
     })().finally(() => {
       pushing = null;
@@ -109,16 +126,18 @@ const Sync = (() => {
       savePending(); saveState();
     }
     Api.onWrite = enqueue;
+    Api.onErase = enqueueErase;
     await onVisible();
   }
 
   function stop() {
     unsubscribe();
     Api.onWrite = null;
+    Api.onErase = null;
     sb = null;
   }
 
-  const pendingCount = () => TABLES.reduce((n, t) => n + Object.keys(pending[t]).length, 0);
+  const pendingCount = () => TABLES.reduce((n, t) => n + Object.keys(pending[t]).length, Object.keys(pending.erase).length);
 
   // 로그아웃 전: 못 올린 것이 있으면 막음 → 다 올렸으면 이 브라우저의 데이터 삭제 (같은 PC를 다른 사람이 쓰는 경우 대비)
   async function beforeSignOut() {

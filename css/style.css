@@ -175,12 +175,20 @@ button.danger { color: var(--danger); }
 .swipe-move { background: var(--blue); }
 .swipe-lock:hover { background: var(--lavender); }
 .swipe-move:hover { background: var(--blue); }
+.swipe-del, .swipe-del:hover { background: var(--pink); }
 .swipe-pin {
   right: 3px; width: 130px; align-items: center; justify-content: flex-end; padding-right: 1rem;
   border: 2px solid var(--ink); border-radius: 10px; background: var(--yellow); color: var(--ink); font-weight: 700; font-size: 0.85rem;
 }
 .swipe-row[data-dir="right"] .swipe-actions, .swipe-row[data-dir="left"] .swipe-pin { visibility: visible; }
 .swipe-row .memo-item { touch-action: pan-y; transition: transform 0.2s; }
+
+/* 휴지통: 목록 맨 아래 */
+.trash-btn {
+  align-self: flex-start; margin-top: auto; min-height: 48px; padding: 0 0.875rem;
+  border: 2px dashed var(--dash); border-radius: 10px; background: transparent; color: var(--muted); box-shadow: none; font-weight: 700;
+}
+.trash-days { display: block; font-size: 0.75rem; font-weight: 600; color: var(--muted); }
 
 /* 편집기 */
 .empty-editor { flex: 1; display: grid; place-items: center; color: var(--muted); padding: 1rem; padding-bottom: calc(1rem + env(safe-area-inset-bottom)); text-align: center; }
@@ -215,11 +223,7 @@ button.danger { color: var(--danger); }
 [data-font="pen"] { font-family: "Nanum Pen Script", cursive; font-size: 1.2rem; }
 .tool-panel mark, .preview mark { background: var(--yellow); color: var(--ink); padding: 0 0.15em; border-radius: 2px; }
 
-/* 이번 주 기록 · 필터 */
-.week-count {
-  align-self: flex-start; margin: 0; padding: 0.375rem 0.75rem; border: 2px solid var(--ink); border-radius: 8px;
-  background: var(--yellow); color: var(--ink); font-size: 0.875rem; font-weight: 700; box-shadow: 2px 2px 0 var(--shadow);
-}
+/* 필터 */
 .filters summary {
   display: inline-flex; align-items: center; min-height: 2.5rem; padding: 0 0.75rem;
   border: 2px dashed var(--dash); border-radius: 10px; cursor: pointer; font-size: 0.875rem; font-weight: 600;

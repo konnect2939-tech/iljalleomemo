@@ -78,15 +78,6 @@
   }
 
   // ---------- 렌더링 ----------
-  // 연속 기록(streak) 대신 "이번 주 기록 N개" — 끊겨도 부담 없게
-  function renderWeek() {
-    const start = new Date();
-    start.setHours(0, 0, 0, 0);
-    start.setDate(start.getDate() - ((start.getDay() + 6) % 7)); // 월요일 시작
-    const n = Api.list().filter(m => m.content.trim() && new Date(m.created_at) >= start).length;
-    $('week-count').textContent = n ? t('weekCount', { n }) : t('weekZero');
-  }
-
   function renderTags() {
     const bar = $('tag-bar');
     const tags = Search.allTags(visible());
@@ -153,9 +144,9 @@
     'M2.5 10H21.5V18.5A1.5 1.5 0 0 1 20 20H4A1.5 1.5 0 0 1 2.5 18.5Z',
   ];
 
-  // ---------- 스와이프 (터치): 오른쪽 → 🔒 잠금 · 📁 이동 버튼, 왼쪽 → 바로 고정 켜기/끄기 ----------
+  // ---------- 스와이프 (터치): 오른쪽 → 🔒 잠금 · 📁 이동 · 🗑 삭제 버튼, 왼쪽 → 바로 고정 켜기/끄기 ----------
   // PC(마우스)는 편집 화면 ⋯ 메뉴에 같은 기능
-  const REVEAL = 136, TRIGGER = 72;
+  const REVEAL = 206, TRIGGER = 72;
   let openRow = null;
   function closeRow() {
     if (!openRow) return;
@@ -212,7 +203,8 @@
       acts.setAttribute('aria-hidden', 'true');
       const act = (cls, label, run) => { const b = make('button', cls, label); b.tabIndex = -1; b.onclick = () => { closeRow(); run(); }; return b; };
       acts.append(act('swipe-lock', '🔒\n' + (m.locked ? t('lockOff') : t('lockOn')), () => lockToggle(m.id)),
-        act('swipe-move', '📁\n' + t('moveShort'), () => moveToFolder(m.id)));
+        act('swipe-move', '📁\n' + t('moveShort'), () => moveToFolder(m.id)),
+        act('swipe-del', '🗑\n' + t('delete'), () => removeMemo(m.id)));
       const pin = make('div', 'swipe-pin', '📌 ' + (m.pinned ? t('unpin') : t('pin')));
       pin.setAttribute('aria-hidden', 'true');
       const b = make('button', 'memo-item');
@@ -237,7 +229,8 @@
     }));
     $('empty-list').hidden = memos.length > 0;
     $('empty-list').textContent = !all.length ? t('emptyList') : filters.folder && !filters.query.trim() ? t('emptyFolder') : t('emptySearch');
-    renderWeek();
+    const n = Api.trash().length;
+    $('btn-trash').textContent = '🗑 ' + t('trash') + (n ? ` (${n})` : '');
   }
 
   // ---------- 고정 · 잠금 · 폴더 이동 (스와이프와 ⋯ 메뉴가 같이 씀) ----------
@@ -410,17 +403,22 @@
     renderEditor(); renderList(); renderTags();
   }
 
-  function deleteMemo() {
-    const id = ui.currentId;
-    if (!current()) return;
-    clearTimeout(saveTimer);
-    dirty = false;
-    Api.remove(id); // 소프트 삭제 → 되돌리기 가능, 30일 뒤 실제 삭제
-    ui.currentId = null;
-    saveUi();
-    renderEditor(); renderList(); renderTags();
-    toast(t('deleted'), { label: t('undo'), run: () => { Api.restore(id); openMemo(id); } });
+  // 삭제 = 휴지통으로 (소프트 삭제, 30일 뒤 실제 삭제). 되살리기는 목록 맨 아래 휴지통에서
+  // 잠긴 메모는 본인 확인 먼저 (밀어서 지울 때도 잠금을 건너뛰지 못하게)
+  async function removeMemo(id) {
+    const m = Api.get(id); if (!m) return;
+    if (isHidden(m) && !(await Lock.requestUnlock())) return;
+    if (id === ui.currentId) {
+      flushSave(); // 마지막 입력까지 저장한 뒤 휴지통으로 → 되살려도 내용 그대로
+      ui.currentId = null;
+      saveUi();
+      renderEditor();
+    }
+    Api.remove(id);
+    renderList(); renderTags();
+    toast(t('deleted'));
   }
+  const deleteMemo = () => { if (current()) removeMemo(ui.currentId); };
 
   function applyFormat(kind) {
     const ta = $('content');
@@ -567,6 +565,8 @@
     // 밀어서 열린 버튼 줄은 다른 곳을 누르면 닫힘
     document.addEventListener('pointerdown', e => { if (openRow && !openRow.contains(e.target)) closeRow(); });
     Folders.init();
+    Trash.init({ onChange: () => { renderList(); renderTags(); }, isHidden, toast });
+    $('btn-trash').onclick = () => Trash.open();
     Api.onFoldersChange(() => { renderList(); renderMeta(); });
     $('btn-delete').onclick = deleteMemo;
 

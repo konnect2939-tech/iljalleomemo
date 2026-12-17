@@ -45,6 +45,8 @@ const Api = (() => {
 
   const api = {
     onWrite: null, // (table, record) => {} — sync.js가 설정
+    onErase: null, // (table, id) => {} — 영구 삭제를 서버에도 알림 (sync.js가 설정)
+    trashDays: TRASH_DAYS,
     // 삭제(deleted_at)된 메모는 목록·검색에서 제외
     list: () => memos.filter(m => !m.deleted_at),
     get: id => { const m = find(id); return m && !m.deleted_at ? m : undefined; },
@@ -68,6 +70,15 @@ const Api = (() => {
     },
     // 소프트 삭제 → 30일 뒤 purge()에서 실제 삭제
     remove(id) { const m = find(id); if (m) { m.deleted_at = m.updated_at = now(); persist(); wrote('memos', m); } },
+    // 휴지통: 지운 메모 (최근에 지운 것이 위). 30일이 지나면 purge()가 실제로 지움
+    trash: () => memos.filter(m => m.deleted_at).sort((a, b) => b.deleted_at.localeCompare(a.deleted_at)),
+    // 영구 삭제(휴지통에서): 브라우저에서 빼고, 로그인했으면 서버 행도 지움 → 되돌릴 수 없음
+    erase(id) {
+      if (!find(id)) return;
+      memos = memos.filter(x => x.id !== id);
+      persist();
+      if (api.onErase) api.onErase('memos', id);
+    },
     restore(id) { const m = find(id); if (m) { m.deleted_at = null; m.updated_at = now(); persist(); wrote('memos', m); } },
     // 빈 메모처럼 남길 이유가 없는 것은 바로 삭제 (서버에 올라간 적 있으면 서버에는 삭제 표시)
     destroy(id) {
