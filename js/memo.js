@@ -50,7 +50,8 @@
     const rest = m.content.split('\n').filter(l => l.trim()).slice(1).join('\n');
     return Search.plain(rest).replace(/\s+/g, ' ').slice(0, 120);
   }
-  const fmtDate = iso => new Intl.DateTimeFormat(I18n.lang, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
+  // 안 고친 안내 메모의 날짜(2000년, 목록 맨 아래로 보내는 용도)는 안 보여 줌
+  const fmtDate = iso => iso.startsWith('2000-01-01') ? '' : new Intl.DateTimeFormat(I18n.lang, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
   const lineStart = (v, s) => (s ? v.lastIndexOf('\n', s - 1) + 1 : 0);
 
   function toast(msg, action) {
@@ -622,14 +623,50 @@
     menu.querySelector('.menu-panel').addEventListener('click', e => { if (e.target.closest('button:not(#btn-font-down):not(#btn-font-up)')) menu.open = false; });
     $('btn-import').onclick = () => $('file-input').click();
     $('file-input').onchange = async e => { await importFiles(e.target.files); e.target.value = ''; };
-    $('btn-export-all').onclick = async () => {
-      flushSave();
-      // 잠긴 메모 원문도 들어가므로 먼저 본인 확인
-      if (Api.list().some(isHidden) && !(await Lock.requestUnlock())) return;
-      const memos = Api.list().filter(m => m.content.trim());
+    // 내보내기: 폴더가 있으면 고르는 창 (전체 / 원하는 폴더만). zip 안에서 폴더 메모는 폴더 이름의 하위 폴더로
+    const exportZip = async folderIds => {
+      const folders = new Map(Api.listFolders().map(f => [f.id, f.name]));
+      const pick = m => !folderIds || folderIds.has(folders.has(m.folder_id) ? m.folder_id : '');
+      const memos = Api.list().filter(m => m.content.trim() && pick(m));
       if (!memos.length) return toast(t('nothingToExport'));
-      const files = memos.map(m => ({ name: Importer.fileName(displayTitle(m)) + '.md', text: Importer.toMarkdown(m) }));
+      // 잠긴 메모 원문도 들어가므로 먼저 본인 확인
+      if (memos.some(isHidden) && !(await Lock.requestUnlock())) return;
+      const files = memos.map(m => {
+        const dir = folders.has(m.folder_id) ? Importer.fileName(folders.get(m.folder_id)) + '/' : '';
+        return { name: dir + Importer.fileName(displayTitle(m)) + '.md', text: Importer.toMarkdown(m) };
+      });
       download(Importer.makeZip(files), `memos-${new Date().toISOString().slice(0, 10)}.zip`);
+    };
+    $('btn-export-all').onclick = () => {
+      flushSave();
+      const folders = Api.listFolders();
+      if (!folders.length) return exportZip(null);
+      const box = (id, label) => {
+        const l = document.createElement('label'), c = document.createElement('input');
+        l.className = 'tpl-row export-row';
+        c.type = 'checkbox'; c.checked = true; c.value = id;
+        l.append(c, label);
+        return l;
+      };
+      const all = box('all', t('folderAll'));
+      const rows = [...folders.map(f => box(f.id, f.name)), box('', t('folderNone'))];
+      const checks = rows.map(r => r.firstChild);
+      all.firstChild.onchange = () => checks.forEach(c => { c.checked = all.firstChild.checked; });
+      checks.forEach(c => { c.onchange = () => { all.firstChild.checked = checks.every(x => x.checked); }; });
+      const go = document.createElement('button');
+      go.type = 'button'; go.className = 'primary'; go.textContent = t('exportGo');
+      go.onclick = () => {
+        $('export-dialog').close();
+        exportZip(all.firstChild.checked ? null : new Set(checks.filter(c => c.checked).map(c => c.value)));
+      };
+      const list = document.createElement('div');
+      list.className = 'tpl-list';
+      list.append(all, ...rows);
+      const acts = document.createElement('div');
+      acts.className = 'tpl-actions';
+      acts.append(go);
+      $('export-body').replaceChildren(list, acts);
+      $('export-dialog').showModal();
     };
     $('btn-theme').onclick = () => { ui.theme = THEMES[(THEMES.indexOf(ui.theme) + 1) % THEMES.length]; saveUi(); applyPrefs(); };
     $('btn-font-down').onclick = () => font(-0.1);
@@ -686,6 +723,7 @@
       return;
     }
     Api.purge();
+    Templates.seedExamples();
     applyPrefs();
     bind();
     Sync.init(); // 로그인 상태 알림을 받기 위해 Auth.init보다 먼저

@@ -1,7 +1,7 @@
 // 서비스 워커: 앱 파일만 저장해서 오프라인에서도 앱이 열리게 함 (메모 데이터는 localStorage, 여기서 안 다룸)
 // - 배포 스크립트가 VERSION을 커밋 번호로 바꿈 → 새 배포 = 새 캐시, 옛 캐시는 자동 삭제
 // - VERSION이 'dev'(로컬 개발)이면 항상 인터넷 먼저 → 고친 파일이 바로 보임
-const VERSION = '364698b';
+const VERSION = 'd9fb4a3';
 const CACHE = `memo-${VERSION}`;
 const DEV = VERSION === 'dev';
 

@@ -52,11 +52,12 @@ const Auth = (() => {
 
   function render() {
     if (user && view === 'main') view = 'account';
-    if (!user && view === 'account') view = 'main';
-    $('auth-title').textContent = t({ main: 'authTitle', account: 'authAccountTitle', newpw: 'authNewPasswordTitle' }[view]);
+    if (!user && (view === 'account' || view === 'delete')) view = 'main';
+    $('auth-title').textContent = t({ main: 'authTitle', account: 'authAccountTitle', newpw: 'authNewPasswordTitle', delete: 'authDelete' }[view]);
     $('auth-main').hidden = view !== 'main';
     $('auth-account').hidden = view !== 'account';
     $('auth-newpw').hidden = view !== 'newpw';
+    $('auth-delete-view').hidden = view !== 'delete';
     $('auth-user').textContent = user ? t('authSignedInAs', { email: user.email || '' }) : '';
     document.querySelectorAll('#auth-tabs .tab').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
     const pw = $('auth-password');
@@ -64,6 +65,10 @@ const Auth = (() => {
     pw.required = mode !== 'reset';
     pw.autocomplete = mode === 'signup' ? 'new-password' : 'current-password';
     $('auth-submit').textContent = t({ signin: 'authSignIn', signup: 'authSignUp', reset: 'authSendReset' }[mode]);
+    // 동의 전에는 구글·카카오·이메일 로그인/가입 막기 (비밀번호 찾기 메일은 계정이 이미 있으니 허용)
+    const agreed = $('auth-agree').checked;
+    document.querySelectorAll('#auth-main [data-provider]').forEach(b => { b.disabled = !agreed; });
+    $('auth-submit').disabled = !agreed && mode !== 'reset';
   }
 
   function open(v = 'main') {
@@ -122,6 +127,15 @@ const Auth = (() => {
     ok(await sb.auth.signOut());
   }
 
+  // 계정 삭제: DB 함수가 본인 계정만 지움 (메모·템플릿·폴더 같이 삭제) → 이 브라우저 데이터도 지우고 로그아웃
+  // 공식 문서: 계정을 지워도 로그인 토큰은 만료 전까지 남음 → 이 브라우저에서 직접 로그아웃 (서버 계정은 이미 없으니 local)
+  async function deleteAccount() {
+    if (!sb) return;
+    ok(await sb.rpc('delete_my_account'));
+    if (api.wipeLocal) api.wipeLocal();
+    await sb.auth.signOut({ scope: 'local' });
+  }
+
   // 메모가 10개 이상 쌓였는데 로그인 안 했으면 한 번만 부드럽게 안내
   function nudge(count, show) {
     if (count < NUDGE_AT || user || hasStoredSession() || localStorage.getItem(NUDGE_KEY)) return;
@@ -139,8 +153,13 @@ const Auth = (() => {
       b.onclick = () => run(b, async () => ok(await client().auth.signInWithOAuth({ provider: b.dataset.provider, options: { redirectTo: redirectTo() } })));
     });
     $('auth-form').addEventListener('submit', submitMain);
+    $('auth-agree').addEventListener('change', render);
     $('auth-newpw').addEventListener('submit', submitNewPassword);
     $('auth-signout').onclick = () => run($('auth-signout'), async () => { await signOut(); location.reload(); }); // 새로 읽어서 이 브라우저의 메모 목록을 비움
+    $('auth-delete').onclick = () => { view = 'delete'; msg(''); render(); };
+    $('auth-delete-cancel').onclick = () => { view = 'account'; msg(''); render(); };
+    $('auth-delete-export').onclick = () => $('btn-export-all').click();
+    $('auth-delete-confirm').onclick = () => run($('auth-delete-confirm'), async () => { await deleteAccount(); location.reload(); });
 
     if (!hasStoredSession() && !hasCallback()) { emit(null); return; } // 익명: 네트워크 요청 0
     const callbackError = urlParams().get('error_description') || urlParams().get('error');
@@ -156,6 +175,7 @@ const Auth = (() => {
     user: () => user,
     onChange: cb => { listeners.push(cb); },
     beforeSignOut: null, // async () => {} — 동기화 코드가 설정
+    wipeLocal: null, // () => {} — 동기화를 멈추고 이 브라우저 데이터 삭제 (동기화 코드가 설정)
   };
   return api;
 })();

@@ -39,7 +39,7 @@ const Trash = (() => {
 
   function open() {
     const list = Api.trash();
-    if (!list.length) return show(t('trash'), el('p', { className: 'tpl-empty', textContent: t('trashEmpty') }));
+    if (!list.length) return show(t('trash'), el('p', { textContent: t('trashInfo', { n: Api.trashDays }) }), el('p', { className: 'tpl-empty', textContent: t('trashEmpty') }));
     show(t('trash'),
       el('p', { textContent: t('trashInfo', { n: Api.trashDays }) }),
       el('ul', { className: 'tpl-list' }, ...list.map(m => el('li', { className: 'tpl-row' },

@@ -18,7 +18,10 @@ const Api = (() => {
   const find = id => memos.find(m => m.id === id);
   const findTpl = id => templates.find(x => x.id === id);
   const findFolder = id => folders.find(x => x.id === id);
-  const keep = limit => x => !x.deleted_at || new Date(x.deleted_at).getTime() > limit;
+  // 예시 템플릿·안내 메모: 고정 id + 오래된 시각 → 기기마다 같은 행, 목록 맨 아래, 지운 기록은 남겨서 다시 안 생김 (서버 purge_trash도 같은 규칙)
+  const SEED_TIME = '2000-01-01T00:00:00.000Z';
+  const isSeed = id => id.startsWith('00000000-0000-4000-8000-');
+  const keep = limit => x => !x.deleted_at || isSeed(x.id) || new Date(x.deleted_at).getTime() > limit;
   // 저장할 때마다 sync.js에 알림 (로그인 안 했으면 아무것도 안 함)
   const wrote = (table, rec) => api.onWrite && api.onWrite(table, { ...rec });
 
@@ -45,8 +48,9 @@ const Api = (() => {
 
   const api = {
     onWrite: null, // (table, record) => {} — sync.js가 설정
-    onErase: null, // (table, id) => {} — 영구 삭제를 서버에도 알림 (sync.js가 설정)
     trashDays: TRASH_DAYS,
+    // 처음 넣은 그대로인 예시 (첫 로그인 업로드에서 빼서, 다른 기기에서 지운 기록을 덮어쓰지 않게)
+    isUntouchedSeed: x => isSeed(x.id) && x.updated_at === SEED_TIME,
     // 삭제(deleted_at)된 메모는 목록·검색에서 제외
     list: () => memos.filter(m => !m.deleted_at),
     get: id => { const m = find(id); return m && !m.deleted_at ? m : undefined; },
@@ -71,17 +75,21 @@ const Api = (() => {
     // 소프트 삭제 → 30일 뒤 purge()에서 실제 삭제
     remove(id) { const m = find(id); if (m) { m.deleted_at = m.updated_at = now(); persist(); wrote('memos', m); } },
     // 휴지통: 지운 메모 (최근에 지운 것이 위). 30일이 지나면 purge()가 실제로 지움
-    trash: () => memos.filter(m => m.deleted_at).sort((a, b) => b.deleted_at.localeCompare(a.deleted_at)),
-    // 영구 삭제(휴지통에서): 브라우저에서 빼고, 로그인했으면 서버 행도 지움 → 되돌릴 수 없음
+    trash: () => memos.filter(m => m.deleted_at && new Date(m.deleted_at).getTime() > Date.now() - TRASH_DAYS * 864e5).sort((a, b) => b.deleted_at.localeCompare(a.deleted_at)),
+    // 영구 삭제(휴지통에서): 내용을 비운 "지운 기록"을 올림 → 다른 기기도 받아서 지움 (서버 행은 30일 뒤 purge_trash가 삭제)
+    // 되돌릴 수 없음. 안내 메모는 지운 기록을 브라우저에도 남김 → 다시 생기지 않음
     erase(id) {
-      if (!find(id)) return;
-      memos = memos.filter(x => x.id !== id);
+      const m = find(id);
+      if (!m) return;
+      Object.assign(m, { content: '', title: '', tags: [], deleted_at: SEED_TIME, updated_at: now() });
+      if (!isSeed(id)) memos = memos.filter(x => x.id !== id);
       persist();
-      if (api.onErase) api.onErase('memos', id);
+      wrote('memos', m);
     },
     restore(id) { const m = find(id); if (m) { m.deleted_at = null; m.updated_at = now(); persist(); wrote('memos', m); } },
     // 빈 메모처럼 남길 이유가 없는 것은 바로 삭제 (서버에 올라간 적 있으면 서버에는 삭제 표시)
     destroy(id) {
+      if (isSeed(id)) return this.remove(id);
       const m = find(id);
       memos = memos.filter(x => x.id !== id);
       persist();
@@ -119,11 +127,21 @@ const Api = (() => {
       return x;
     },
     removeTemplate(id) { const x = findTpl(id); if (x) { x.deleted_at = x.updated_at = now(); persistTpl(); wrote('templates', x); } },
-    // 예시 템플릿은 처음 한 번만 (저장소 키가 한 번도 없었을 때) → 지워도 다시 생기지 않음
-    // shortcut: 새 브라우저에서 로그인 전에 템플릿 창을 열면 예시가 만들어지고, 로그인 시 업로드돼 계정의 예시와 겹칠 수 있음 (사용자가 늘면 업로드 전 안 고친 예시 제외)
-    seedTemplates(list) {
-      if (localStorage.getItem(TPL_KEY) !== null) return;
-      for (const fields of list) this.createTemplate(fields);
+    // 예시: 그 id가 한 번도 없었으면 넣음 (쓰던 사람도 받음). 지운 기록이 있으면 안 넣음.
+    // 예전 버전에서 받은 같은 이름의 예시가 있으면(지운 것 포함) 겹치지 않게 지운 기록으로만 넣음
+    seed(table, list) {
+      const rows = table === 'memos' ? memos : templates;
+      const base = table === 'memos'
+        ? { content: '', title: '', tags: [], pinned: false, locked: false, source: 'local', external_id: null, folder_id: null }
+        : { name: '', content: '' };
+      let added = false;
+      for (const fields of list) {
+        if (rows.some(x => x.id === fields.id)) continue;
+        const dup = table === 'templates' && rows.some(x => x.name === fields.name);
+        rows.push({ ...base, ...fields, created_at: SEED_TIME, updated_at: SEED_TIME, deleted_at: dup ? SEED_TIME : null });
+        added = true;
+      }
+      if (added) (table === 'memos' ? persist : persistTpl)();
     },
     onTemplatesChange(cb) { listeners[TPL_KEY].push(cb); },
 

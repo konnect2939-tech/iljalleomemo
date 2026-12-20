@@ -14,7 +14,7 @@ const Sync = (() => {
   const readJson = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch { return d; } };
   let pending = readJson(PENDING_KEY, {});
   for (const t of TABLES) pending[t] ||= {}; // 표가 늘어도(폴더) 예전에 저장된 목록과 호환
-  pending.erase ||= {}; // 휴지통에서 영구 삭제한 메모 id → 서버에서 행을 지움
+  pending.erase ||= {}; // 예전 버전에서 영구 삭제하고 못 올린 메모 id → 서버에서 행을 지움 (지금은 지운 기록을 올림, api.js erase)
   let state = readJson(STATE_KEY, { userId: null, pulled: {} });
   const savePending = () => localStorage.setItem(PENDING_KEY, JSON.stringify(pending));
   const saveState = () => localStorage.setItem(STATE_KEY, JSON.stringify(state));
@@ -42,15 +42,6 @@ const Sync = (() => {
     pending[table][rec.id] = pick(table, rec);
     if (pushing) again = true;
     try { savePending(); } catch { /* 저장 공간 부족: 메모 자체는 이미 저장됨, 다음에 전체 비교로 복구 */ }
-    push();
-  }
-
-  // 영구 삭제: 올릴 목록에서 빼고(다시 생기지 않게) 지울 목록에 넣음
-  function enqueueErase(table, id) {
-    delete pending[table][id];
-    pending.erase[id] = true;
-    if (pushing) again = true;
-    try { savePending(); } catch { /* 무시: 서버에는 삭제 표시(deleted_at)로 남아 30일 휴지통 규칙을 따름 */ }
     push();
   }
 
@@ -122,18 +113,16 @@ const Sync = (() => {
     // 이 브라우저에서 이 계정으로 처음 로그인 → 브라우저의 메모·템플릿·폴더 전체를 올릴 목록에 넣음 (UUID라 중복 없음)
     if (state.userId !== user.id) {
       state = { userId: user.id, pulled: {} };
-      for (const table of TABLES) for (const rec of Api.all(table)) pending[table][rec.id] = pick(table, rec);
+      for (const table of TABLES) for (const rec of Api.all(table)) if (!Api.isUntouchedSeed(rec)) pending[table][rec.id] = pick(table, rec);
       savePending(); saveState();
     }
     Api.onWrite = enqueue;
-    Api.onErase = enqueueErase;
     await onVisible();
   }
 
   function stop() {
     unsubscribe();
     Api.onWrite = null;
-    Api.onErase = null;
     sb = null;
   }
 
@@ -143,6 +132,11 @@ const Sync = (() => {
   async function beforeSignOut() {
     await push();
     if (pendingCount()) throw Object.assign(new Error('pending'), { code: 'sync_pending' });
+    wipeLocal();
+  }
+
+  // 동기화를 멈추고 이 브라우저의 메모·템플릿·폴더·올릴 목록 삭제 (로그아웃·계정 삭제)
+  function wipeLocal() {
     stop();
     for (const k of ['memo.v1.memos', 'memo.v1.templates', 'memo.v1.folders', PENDING_KEY, STATE_KEY]) localStorage.removeItem(k);
     // 화면 설정(테마·글자 크기·언어)은 남기고 마지막 메모만 지움
@@ -152,6 +146,7 @@ const Sync = (() => {
   function init() {
     if (typeof Auth === 'undefined') return;
     Auth.beforeSignOut = beforeSignOut;
+    Auth.wipeLocal = wipeLocal;
     Auth.onChange(user => (user ? start(user) : stop()));
     document.addEventListener('visibilitychange', () => { if (sb) onVisible(); });
     window.addEventListener('online', () => { if (sb) { push(); pull(); } });
