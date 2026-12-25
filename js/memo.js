@@ -370,9 +370,11 @@
     Auth.nudge(Api.list().filter(m => m.content.trim()).length, toast);
   }
 
+  // 빈 메모, 템플릿만 넣고 손대지 않은 메모는 남기지 않음 (글·고정·잠금·이동은 updated_at이 바뀌므로 남음)
   function dropIfEmpty(id) {
     const m = id && Api.get(id);
-    if (m && !m.content.trim()) Api.destroy(id);
+    const bare = m && ui.bareTpl?.id === id && ui.bareTpl.at === m.updated_at;
+    if (m && (bare || !m.content.trim())) Api.destroy(id);
   }
 
   async function openMemo(id) {
@@ -403,6 +405,7 @@
     const ta = $('content');
     ta.focus();
     ta.setSelectionRange(ta.value.length, ta.value.length);
+    return m;
   }
 
   function goBack() {
@@ -483,7 +486,9 @@
       flushSave();
       setMode('edit', false);
       document.body.classList.add('show-editor');
-    } else newMemo(content);
+    } else if (!newMemo(content)) return;
+    ui.bareTpl = { id: ui.currentId, at: current().updated_at };
+    saveUi();
     const ta = $('content'), p = Templates.cursorPos(ta.value);
     ta.focus();
     ta.setSelectionRange(p, p);

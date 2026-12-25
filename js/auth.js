@@ -9,7 +9,8 @@ const Auth = (() => {
   const SESSION_KEY = `sb-${new URL(Config.SUPABASE_URL).hostname.split('.')[0]}-auth-token`;
   const NUDGE_KEY = 'memo.v1.authNudged';
   const NUDGE_AT = 10;
-  let sb = null, user = null, mode = 'signin', view = 'main';
+  const AGREED_KEY = 'memo.v1.authAgreed'; // 이 브라우저에서 필수 동의를 한 적 있음
+  let sb = null, user = null, mode = 'signin', view = 'main', askAgree = false;
   const listeners = [];
 
   const hasStoredSession = () => !!localStorage.getItem(SESSION_KEY);
@@ -65,10 +66,9 @@ const Auth = (() => {
     pw.required = mode !== 'reset';
     pw.autocomplete = mode === 'signup' ? 'new-password' : 'current-password';
     $('auth-submit').textContent = t({ signin: 'authSignIn', signup: 'authSignUp', reset: 'authSendReset' }[mode]);
-    // 동의 전에는 구글·카카오·이메일 로그인/가입 막기 (비밀번호 찾기 메일은 계정이 이미 있으니 허용)
-    const agreed = $('auth-agree').checked;
-    document.querySelectorAll('#auth-main [data-provider]').forEach(b => { b.disabled = !agreed; });
-    $('auth-submit').disabled = !agreed && mode !== 'reset';
+    // 필수 동의는 가입할 때만. 구글·카카오는 첫 로그인이 곧 가입이라 이 브라우저에서 처음 누를 때 한 번 받는다
+    $('auth-agree-row').hidden = mode !== 'signup' && !askAgree;
+    $('auth-submit').disabled = mode === 'signup' && !$('auth-agree').checked;
   }
 
   function open(v = 'main') {
@@ -89,6 +89,18 @@ const Auth = (() => {
   }
   const ok = ({ data, error }) => { if (error) throw error; return data; };
 
+  function socialSignIn(b) {
+    if ($('auth-agree').checked) localStorage.setItem(AGREED_KEY, '1');
+    if (!localStorage.getItem(AGREED_KEY)) {
+      askAgree = true;
+      render();
+      msg(t('authAgreeFirst'));
+      $('auth-agree').focus();
+      return;
+    }
+    run(b, async () => ok(await client().auth.signInWithOAuth({ provider: b.dataset.provider, options: { redirectTo: redirectTo() } })));
+  }
+
   async function submitMain(e) {
     e.preventDefault();
     const email = $('auth-email').value.trim(), password = $('auth-password').value;
@@ -99,6 +111,7 @@ const Auth = (() => {
         $('auth-password').value = '';
         msg(t('authSignedIn'));
       } else if (mode === 'signup') {
+        localStorage.setItem(AGREED_KEY, '1');
         const data = ok(await auth.signUp({ email, password, options: { emailRedirectTo: redirectTo() } }));
         $('auth-password').value = '';
         msg(t(data.session ? 'authSignedIn' : 'authCheckEmail'));
@@ -150,7 +163,7 @@ const Auth = (() => {
       if (b) { mode = b.dataset.mode; msg(''); render(); }
     });
     document.querySelectorAll('#auth-main [data-provider]').forEach(b => {
-      b.onclick = () => run(b, async () => ok(await client().auth.signInWithOAuth({ provider: b.dataset.provider, options: { redirectTo: redirectTo() } })));
+      b.onclick = () => socialSignIn(b);
     });
     $('auth-form').addEventListener('submit', submitMain);
     $('auth-agree').addEventListener('change', render);

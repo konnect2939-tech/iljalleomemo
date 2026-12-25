@@ -72,20 +72,25 @@ const Sync = (() => {
     return pushing;
   }
 
-  // 마지막으로 받은 뒤(서버 시각 synced_at 기준) 바뀐 행만 받아오기
+  // 마지막으로 받은 뒤(서버 시각 synced_at 기준) 바뀐 행만 받아오기.
+  // 한 번에 올린 행들은 synced_at이 모두 같음 → 다음 쪽은 "같은 시각이면 id가 더 큰 것"까지, 받은 시각은 끝까지 받은 뒤에만 저장 (앱 sync.dart _pull과 같음)
   async function pull() {
     if (!sb || !navigator.onLine) return;
     for (const table of TABLES) {
-      let since = state.pulled[table] || '1970-01-01T00:00:00Z';
+      let after = `synced_at.gt."${state.pulled[table] || '1970-01-01T00:00:00Z'}"`, at = null;
       for (;;) {
-        const { data, error } = await sb.from(table).select('*').gt('synced_at', since).order('synced_at').limit(PAGE);
+        const { data, error } = await sb.from(table).select('*').or(after).order('synced_at').order('id').limit(PAGE);
         if (error) { console.warn('[sync] pull', table, error.message); break; }
-        if (!data.length) break;
-        const merged = merge(Api.all(table), data, table);
-        if (merged) Api.replaceAll(table, merged);
-        since = state.pulled[table] = data[data.length - 1].synced_at;
-        saveState();
-        if (data.length < PAGE) break;
+        if (data.length) {
+          const merged = merge(Api.all(table), data, table);
+          if (merged) Api.replaceAll(table, merged);
+          at = data[data.length - 1].synced_at;
+        }
+        if (data.length < PAGE) {
+          if (at) { state.pulled[table] = at; saveState(); }
+          break;
+        }
+        after = `synced_at.gt."${at}",and(synced_at.eq."${at}",id.gt.${data[data.length - 1].id})`;
       }
     }
   }
