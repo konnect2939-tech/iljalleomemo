@@ -110,7 +110,7 @@ const Auth = (() => {
   const ok = ({ data, error }) => { if (error) throw error; return data; };
 
   function socialSignIn(b) {
-    run(b, async () => ok(await client().auth.signInWithOAuth({ provider: b.dataset.provider, options: { redirectTo: redirectTo() } })));
+    run(b, async () => ok(await client().auth.signInWithOAuth({ provider: b.dataset.provider, options: { redirectTo: redirectTo(), queryParams: { prompt: 'select_account' } } })));
   }
 
   async function submitMain(e) {
