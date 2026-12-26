@@ -333,7 +333,7 @@ button.danger { color: var(--danger); }
 .auth-agree { display: flex; align-items: center; gap: 0.6rem; min-height: 48px; font-size: 0.875rem; line-height: 1.4; cursor: pointer; }
 .auth-agree input { flex: none; width: 1.25rem; height: 1.25rem; margin: 0; }
 .auth-agree a { color: var(--link); }
-#auth-main button:disabled { opacity: 0.45; cursor: not-allowed; }
+#auth-main button:disabled, #auth-consent button:disabled { opacity: 0.45; cursor: not-allowed; }
 .auth-divider { display: flex; align-items: center; gap: 0.6rem; margin: 0.3rem 0; color: var(--muted); font-size: 0.85rem; }
 .auth-divider::before, .auth-divider::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
 #auth-user { margin: 0; overflow-wrap: anywhere; }

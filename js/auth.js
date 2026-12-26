@@ -9,8 +9,9 @@ const Auth = (() => {
   const SESSION_KEY = `sb-${new URL(Config.SUPABASE_URL).hostname.split('.')[0]}-auth-token`;
   const NUDGE_KEY = 'memo.v1.authNudged';
   const NUDGE_AT = 10;
-  const AGREED_KEY = 'memo.v1.authAgreed'; // 이 브라우저에서 필수 동의를 한 적 있음
-  let sb = null, user = null, mode = 'signin', view = 'main', askAgree = false;
+  // user = 로그인하고 필수 동의도 한 사용자. pending = 로그인했지만 동의 전 → 동의할 때까지 메모를 서버에 올리지 않음
+  // 동의는 브라우저가 아니라 계정(user_metadata.agreed_at)에 기록 → 같은 브라우저의 새 계정도 물어봄
+  let sb = null, user = null, pending = null, mode = 'signin', view = 'main';
   const listeners = [];
 
   const hasStoredSession = () => !!localStorage.getItem(SESSION_KEY);
@@ -25,8 +26,13 @@ const Auth = (() => {
     sb = supabase.createClient(Config.SUPABASE_URL, Config.SUPABASE_KEY);
     // 콜백 안에서 다른 supabase 함수를 await 하지 않는다 (공식 문서: 교착 위험)
     sb.auth.onAuthStateChange((event, session) => {
-      const prev = user?.id;
-      user = session?.user ?? null;
+      const prev = user?.id, asked = pending?.id, u = session?.user ?? null;
+      pending = u && !u.user_metadata?.agreed_at ? u : null;
+      user = pending ? null : u;
+      if (pending && pending.id !== asked) {
+        $('auth-agree').checked = false; // 계정마다 새로 체크
+        setTimeout(() => { if (view !== 'newpw') open(); }, 0);
+      }
       if (event === 'PASSWORD_RECOVERY') setTimeout(() => open('newpw'), 0);
       if (event === 'INITIAL_SESSION' || prev !== user?.id) emit(user);
       if ($('auth-dialog').open && view !== 'newpw') render();
@@ -36,6 +42,14 @@ const Auth = (() => {
 
   // ---------- 화면 ----------
   const msg = s => { $('auth-msg').textContent = s || ''; };
+
+  const agreedNow = () => ({ agreed_at: new Date().toISOString() });
+
+  // 방금 가입된 계정: 첫 로그인이고 만든 지 1시간 안. 동의를 거절하면 이런 계정만 지운다 (앱 isNewAccount와 같음)
+  function isNewAccount(u, now) {
+    const created = Date.parse(u.created_at), last = Date.parse(u.last_sign_in_at);
+    return Math.abs(last - created) < 60e3 && Math.abs(now - created) < 3600e3;
+  }
 
   function errorText(e) {
     const map = {
@@ -52,10 +66,15 @@ const Auth = (() => {
   }
 
   function render() {
+    if (!pending && view === 'consent') view = 'main';
     if (user && view === 'main') view = 'account';
     if (!user && (view === 'account' || view === 'delete')) view = 'main';
-    $('auth-title').textContent = t({ main: 'authTitle', account: 'authAccountTitle', newpw: 'authNewPasswordTitle', delete: 'authDelete' }[view]);
+    if (pending && view === 'main') view = 'consent';
+    const isNew = view === 'consent' && isNewAccount(pending, Date.now());
+    $('auth-title').textContent = t({ main: 'authTitle', account: 'authAccountTitle', newpw: 'authNewPasswordTitle', delete: 'authDelete', consent: isNew ? 'consentTitleNew' : 'consentTitle' }[view]);
     $('auth-main').hidden = view !== 'main';
+    $('auth-consent').hidden = view !== 'consent';
+    $('auth-consent-no').textContent = t(isNew ? 'consentNo' : 'authSignOut');
     $('auth-account').hidden = view !== 'account';
     $('auth-newpw').hidden = view !== 'newpw';
     $('auth-delete-view').hidden = view !== 'delete';
@@ -66,8 +85,9 @@ const Auth = (() => {
     pw.required = mode !== 'reset';
     pw.autocomplete = mode === 'signup' ? 'new-password' : 'current-password';
     $('auth-submit').textContent = t({ signin: 'authSignIn', signup: 'authSignUp', reset: 'authSendReset' }[mode]);
-    // 필수 동의는 가입할 때만. 구글·카카오는 첫 로그인이 곧 가입이라 이 브라우저에서 처음 누를 때 한 번 받는다
-    $('auth-agree-row').hidden = mode !== 'signup' && !askAgree;
+    // 필수 동의: 이메일은 가입할 때, 구글·카카오는 첫 로그인이 곧 가입이라 로그인 직후에
+    $('auth-agree-row').hidden = view !== 'consent' && !(view === 'main' && mode === 'signup');
+    $('auth-consent-go').disabled = !$('auth-agree').checked;
     $('auth-submit').disabled = mode === 'signup' && !$('auth-agree').checked;
   }
 
@@ -90,14 +110,6 @@ const Auth = (() => {
   const ok = ({ data, error }) => { if (error) throw error; return data; };
 
   function socialSignIn(b) {
-    if ($('auth-agree').checked) localStorage.setItem(AGREED_KEY, '1');
-    if (!localStorage.getItem(AGREED_KEY)) {
-      askAgree = true;
-      render();
-      msg(t('authAgreeFirst'));
-      $('auth-agree').focus();
-      return;
-    }
     run(b, async () => ok(await client().auth.signInWithOAuth({ provider: b.dataset.provider, options: { redirectTo: redirectTo() } })));
   }
 
@@ -109,10 +121,9 @@ const Auth = (() => {
       if (mode === 'signin') {
         ok(await auth.signInWithPassword({ email, password }));
         $('auth-password').value = '';
-        msg(t('authSignedIn'));
+        if (user) msg(t('authSignedIn'));
       } else if (mode === 'signup') {
-        localStorage.setItem(AGREED_KEY, '1');
-        const data = ok(await auth.signUp({ email, password, options: { emailRedirectTo: redirectTo() } }));
+        const data = ok(await auth.signUp({ email, password, options: { emailRedirectTo: redirectTo(), data: agreedNow() } }));
         $('auth-password').value = '';
         msg(t(data.session ? 'authSignedIn' : 'authCheckEmail'));
       } else {
@@ -131,6 +142,12 @@ const Auth = (() => {
       render();
       msg(t('authPasswordChanged'));
     });
+  }
+
+  // 동의 거절: 방금 가입된 계정이면 지우고, 원래 있던 계정이면 로그아웃만. 이 브라우저의 메모는 그대로 둠
+  async function refuseConsent() {
+    if (isNewAccount(pending, Date.now())) ok(await sb.rpc('delete_my_account'));
+    await sb.auth.signOut({ scope: 'local' });
   }
 
   // 로그아웃 전에 동기화 코드가 할 일(남은 변경 올리기 등)을 먼저 끝낸다
@@ -167,6 +184,8 @@ const Auth = (() => {
     });
     $('auth-form').addEventListener('submit', submitMain);
     $('auth-agree').addEventListener('change', render);
+    $('auth-consent-go').onclick = () => run($('auth-consent-go'), async () => ok(await sb.auth.updateUser({ data: agreedNow() })));
+    $('auth-consent-no').onclick = () => run($('auth-consent-no'), refuseConsent);
     $('auth-newpw').addEventListener('submit', submitNewPassword);
     $('auth-signout').onclick = () => run($('auth-signout'), async () => { await signOut(); location.reload(); }); // 새로 읽어서 이 브라우저의 메모 목록을 비움
     $('auth-delete').onclick = () => { view = 'delete'; msg(''); render(); };
