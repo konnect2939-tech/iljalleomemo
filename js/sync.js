@@ -2,7 +2,7 @@
 // 로그인 안 했으면 아무것도 하지 않음 (Supabase 접속 없음, 결정 0002)
 const Sync = (() => {
   const PENDING_KEY = 'memo.v1.pending';   // { memos: {id: 기록}, templates: {…}, folders: {…}, erase: {id: true} } 아직 못 올린 것
-  const STATE_KEY = 'memo.v1.sync';        // { userId, pulled: { memos: 시각, templates: 시각 } }
+  const STATE_KEY = 'memo.v1.sync';        // { userId, pulled: { memos: 시각, templates: 시각 }, base: { id: 마지막으로 올렸거나 비교한 서버 글의 updated_at } }
   const COLS = {
     memos: ['id', 'content', 'title', 'tags', 'pinned', 'locked', 'source', 'external_id', 'template_id', 'folder_id', 'created_at', 'updated_at', 'deleted_at'],
     templates: ['id', 'name', 'content', 'created_at', 'updated_at', 'deleted_at'],
@@ -16,6 +16,7 @@ const Sync = (() => {
   for (const t of TABLES) pending[t] ||= {}; // 표가 늘어도(폴더) 예전에 저장된 목록과 호환
   pending.erase ||= {}; // 예전 버전에서 영구 삭제하고 못 올린 메모 id → 서버에서 행을 지움 (지금은 지운 기록을 올림, api.js erase)
   let state = readJson(STATE_KEY, { userId: null, pulled: {} });
+  state.base ||= {}; // 예전에 저장된 상태와 호환
   const savePending = () => localStorage.setItem(PENDING_KEY, JSON.stringify(pending));
   const saveState = () => localStorage.setItem(STATE_KEY, JSON.stringify(state));
   const pick = (table, rec) => Object.fromEntries(COLS[table].map(c => [c, rec[c] ?? null]));
@@ -37,6 +38,35 @@ const Sync = (() => {
     return changed ? [...byId.values()] : null;
   }
 
+  // 안 올린 내 글이 있는데 서버 글도 그 사이 바뀜 → 밀려나는 글을 새 메모·템플릿으로 (앱 db.dart applyRemote와 같음)
+  function losers(local, remote, table) {
+    if (table === 'folders') return [];
+    const byId = new Map(local.map(x => [x.id, x]));
+    return remote.flatMap(r => {
+      const l = byId.get(r.id);
+      if (!l || !pending[table][r.id] || time(state.base[r.id]) === time(r.updated_at) || l.content === r.content) return [];
+      const lost = time(r.updated_at) > time(l.updated_at) ? l : r;
+      if (lost.deleted_at || !lost.content.trim()) return [];
+      return [{ ...pick(table, lost), id: crypto.randomUUID(), ...(table === 'memos' && { external_id: null }) }];
+    });
+  }
+
+  // 받은 행을 브라우저에 반영
+  function receive(table, data) {
+    // 여기서 막 영구 삭제한 메모(목록에는 없고 올릴 목록에만 있음)가 옛 서버 글로 되살아나지 않게
+    const rows = data.filter(r => !(time(pending[table][r.id]?.updated_at) >= time(r.updated_at) && !Api.all(table).some(x => x.id === r.id)));
+    const local = Api.all(table), copies = losers(local, rows, table), merged = merge(local, rows, table);
+    if (merged || copies.length) Api.replaceAll(table, [...(merged || local), ...copies]);
+    for (const r of rows) {
+      const mine = pending[table][r.id];
+      if (!mine) continue;
+      state.base[r.id] = r.updated_at; // 비교했음 → 다시 받아도 또 복사하지 않음
+      if (time(r.updated_at) > time(mine.updated_at)) delete pending[table][r.id];
+    }
+    for (const x of copies) pending[table][x.id] = x;
+    savePending(); saveState();
+  }
+
   // 저장할 때마다 불림 → 올릴 목록에 넣고 곧바로 올리기 시도
   function enqueue(table, rec) {
     pending[table][rec.id] = pick(table, rec);
@@ -50,13 +80,19 @@ const Sync = (() => {
     if (!sb || pushing) return pushing;
     pushing = (async () => {
       for (const table of TABLES) {
+        if (!Object.keys(pending[table]).length || !navigator.onLine) continue;
+        // 올리기 직전에 받아서 비교 → 그 사이 다른 기기에서 고친 글을 모르고 덮지 않게
+        if (table !== 'folders' && !await pullTable(table)) continue;
         const rows = Object.values(pending[table]);
-        if (!rows.length || !navigator.onLine) continue;
+        if (!rows.length || !sb) continue;
         const { error } = await sb.from(table).upsert(rows);
         if (error) { console.warn('[sync] push', table, error.message); continue; }
         // 올리는 동안 다시 바뀐 것은 남겨 둠
-        for (const r of rows) if (pending[table][r.id]?.updated_at === r.updated_at) delete pending[table][r.id];
-        savePending();
+        for (const r of rows) {
+          state.base[r.id] = r.updated_at;
+          if (pending[table][r.id]?.updated_at === r.updated_at) delete pending[table][r.id];
+        }
+        savePending(); saveState();
       }
       // 영구 삭제는 올리기 뒤에 (같은 메모를 막 올린 경우에도 결국 지워지게)
       const ids = Object.keys(pending.erase);
@@ -75,23 +111,27 @@ const Sync = (() => {
   // 마지막으로 받은 뒤(서버 시각 synced_at 기준) 바뀐 행만 받아오기.
   // 한 번에 올린 행들은 synced_at이 모두 같음 → 다음 쪽은 "같은 시각이면 id가 더 큰 것"까지, 받은 시각은 끝까지 받은 뒤에만 저장 (앱 sync.dart _pull과 같음)
   async function pull() {
-    if (!sb || !navigator.onLine) return;
-    for (const table of TABLES) {
-      let after = `synced_at.gt."${state.pulled[table] || '1970-01-01T00:00:00Z'}"`, at = null;
-      for (;;) {
-        const { data, error } = await sb.from(table).select('*').or(after).order('synced_at').order('id').limit(PAGE);
-        if (error) { console.warn('[sync] pull', table, error.message); break; }
-        if (data.length) {
-          const merged = merge(Api.all(table), data, table);
-          if (merged) Api.replaceAll(table, merged);
-          at = data[data.length - 1].synced_at;
-        }
-        if (data.length < PAGE) {
-          if (at) { state.pulled[table] = at; saveState(); }
-          break;
-        }
-        after = `synced_at.gt."${at}",and(synced_at.eq."${at}",id.gt.${data[data.length - 1].id})`;
+    for (const table of TABLES) await pullTable(table);
+  }
+
+  // 끝까지 받았으면 true
+  async function pullTable(table) {
+    const from = sb;
+    if (!from || !navigator.onLine) return false;
+    let after = `synced_at.gt."${state.pulled[table] || '1970-01-01T00:00:00Z'}"`, at = null;
+    for (;;) {
+      const { data, error } = await from.from(table).select('*').or(after).order('synced_at').order('id').limit(PAGE);
+      if (sb !== from) return false; // 받는 동안 로그아웃함
+      if (error) { console.warn('[sync] pull', table, error.message); return false; }
+      if (data.length) {
+        receive(table, data);
+        at = data[data.length - 1].synced_at;
       }
+      if (data.length < PAGE) {
+        if (at) { state.pulled[table] = at; saveState(); }
+        return true;
+      }
+      after = `synced_at.gt."${at}",and(synced_at.eq."${at}",id.gt.${data[data.length - 1].id})`;
     }
   }
 
@@ -117,7 +157,7 @@ const Sync = (() => {
     sb = Auth.client();
     // 이 브라우저에서 이 계정으로 처음 로그인 → 브라우저의 메모·템플릿·폴더 전체를 올릴 목록에 넣음 (UUID라 중복 없음)
     if (state.userId !== user.id) {
-      state = { userId: user.id, pulled: {} };
+      state = { userId: user.id, pulled: {}, base: {} };
       for (const table of TABLES) for (const rec of Api.all(table)) if (!Api.isUntouchedSeed(rec)) pending[table][rec.id] = pick(table, rec);
       savePending(); saveState();
     }
