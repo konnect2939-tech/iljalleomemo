@@ -15,7 +15,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="일잘러메모">
-<link rel="stylesheet" href="css/style.css?v=db54c86">
+<link rel="stylesheet" href="css/style.css?v=f0ad1d1">
 </head>
 <body>
 <header class="topbar" id="topbar">
@@ -92,6 +92,23 @@
           <details class="menu tool-menu" id="tool-font">
             <summary><span aria-hidden="true">Aa</span> <span data-i18n="toolFont"></span></summary>
             <div class="menu-panel tool-panel">
+              <!-- 폰: 꾸미기 12개를 [Aa] 하나에 (앱과 같음) -->
+              <div class="fmt-grid">
+                <button data-fmt="bold"><span aria-hidden="true"><b>B</b></span><small data-i18n="fmtBold"></small></button>
+                <button data-fmt="underline"><span aria-hidden="true"><u>U</u></span><small data-i18n="fmtUnderline"></small></button>
+                <button data-fmt="strike"><span aria-hidden="true"><s>S</s></span><small data-i18n="fmtStrike"></small></button>
+                <button data-fmt="mark"><span aria-hidden="true"><mark>H</mark></span><small data-i18n="fmtMark"></small></button>
+                <button data-fmt="link"><span aria-hidden="true">↗</span><small data-i18n="fmtLink"></small></button>
+                <button data-fmt="quote"><span aria-hidden="true">”</span><small data-i18n="fmtQuote"></small></button>
+                <button data-fmt="h1"><span aria-hidden="true">H1</span><small data-i18n="fmtH1"></small></button>
+                <button data-fmt="h2"><span aria-hidden="true">H2</span><small data-i18n="fmtH2"></small></button>
+                <button data-fmt="task"><span aria-hidden="true">☑</span><small data-i18n="fmtTask"></small></button>
+                <button data-fmt="ul"><span aria-hidden="true">•</span><small data-i18n="fmtList"></small></button>
+                <button data-fmt="ol"><span aria-hidden="true">1.</span><small data-i18n="fmtOrdered"></small></button>
+                <button data-fmt="hr"><span aria-hidden="true">―</span><small data-i18n="fmtHr"></small></button>
+              </div>
+              <button data-fmt="memoLink" class="fmt-wide" data-i18n="fmtMemoLink"></button>
+              <button id="tool-more-font" class="fmt-wide" aria-expanded="false" data-i18n="toolFace"></button>
               <div class="row"><span data-i18n="fontSize"></span><button data-font-step="-0.1">A−</button><button data-font-step="0.1">A+</button></div>
               <p class="tool-label" data-i18n="fontFamily"></p>
               <div id="font-list" class="tool-grid">
@@ -102,8 +119,8 @@
                 <button data-font="round" data-i18n="font_round"></button>
                 <button data-font="pen" data-i18n="font_pen"></button>
               </div>
-              <p class="tool-label" data-i18n="textStyle"></p>
-              <div class="tool-grid">
+              <p class="tool-label pc-style" data-i18n="textStyle"></p>
+              <div class="tool-grid pc-style">
                 <button data-fmt="underline" data-i18n-title="fmtUnderline"><u>U</u></button>
                 <button data-fmt="strike" data-i18n-title="fmtStrike"><s>S</s></button>
                 <button data-fmt="mark" data-i18n-title="fmtMark"><mark>H</mark></button>
@@ -146,6 +163,8 @@
         </div>
       </div>
       <textarea id="content" spellcheck="false" data-i18n-ph="contentPlaceholder" data-i18n-title="contentPlaceholder"></textarea>
+      <!-- 폰: 자유 메모. 쓰는 곳에서 바로 꾸며짐 (live-md.js) -->
+      <div id="live" class="live" role="textbox" aria-multiline="true" spellcheck="false" data-i18n-title="memoText"></div>
       <article id="preview" class="preview" hidden></article>
       <!-- 폰: 양식 메모를 칸으로 쓰기 (form-view.js) -->
       <div class="form-top form-only">
@@ -160,6 +179,7 @@
       </div>
       <footer class="meta"><span id="meta-folder"></span><span id="meta-tags"></span><span id="meta-time"></span><span id="save-state"></span></footer>
       <div class="form-bar form-only">
+        <button id="live-link" class="pill dark" hidden></button>
         <div id="form-tools" class="form-pill">
           <button id="form-other" class="icon" data-i18n-title="tplButtonHint"></button>
           <button id="form-next"></button>
@@ -310,26 +330,27 @@
 </div>
 <div id="toast" class="toast" role="status" aria-live="polite"><span id="toast-msg"></span><button id="toast-action" hidden></button></div>
 
-<script src="js/vendor/marked.min.js?v=db54c86"></script>
-<script src="js/vendor/purify.min.js?v=db54c86"></script>
-<script src="js/api.js?v=db54c86"></script>
-<script src="js/search.js?v=db54c86"></script>
-<script src="js/look.js?v=db54c86"></script>
-<script src="js/form.js?v=db54c86"></script>
-<script src="js/form-view.js?v=db54c86"></script>
-<script src="js/import.js?v=db54c86"></script>
-<script src="js/i18n.js?v=db54c86"></script>
-<script src="js/lock.js?v=db54c86"></script>
-<script src="js/vendor/supabase.js?v=db54c86"></script>
-<script src="js/config.js?v=db54c86"></script>
-<script src="js/auth.js?v=db54c86"></script>
-<script src="js/sync.js?v=db54c86"></script>
-<script src="js/templates.js?v=db54c86"></script>
-<script src="js/forms.js?v=db54c86"></script>
-<script src="js/folders.js?v=db54c86"></script>
-<script src="js/trash.js?v=db54c86"></script>
-<script src="js/pwa.js?v=db54c86"></script>
-<script src="js/home.js?v=db54c86"></script>
-<script src="js/memo.js?v=db54c86"></script>
+<script src="js/vendor/marked.min.js?v=f0ad1d1"></script>
+<script src="js/vendor/purify.min.js?v=f0ad1d1"></script>
+<script src="js/api.js?v=f0ad1d1"></script>
+<script src="js/search.js?v=f0ad1d1"></script>
+<script src="js/look.js?v=f0ad1d1"></script>
+<script src="js/form.js?v=f0ad1d1"></script>
+<script src="js/form-view.js?v=f0ad1d1"></script>
+<script src="js/live-md.js?v=f0ad1d1"></script>
+<script src="js/import.js?v=f0ad1d1"></script>
+<script src="js/i18n.js?v=f0ad1d1"></script>
+<script src="js/lock.js?v=f0ad1d1"></script>
+<script src="js/vendor/supabase.js?v=f0ad1d1"></script>
+<script src="js/config.js?v=f0ad1d1"></script>
+<script src="js/auth.js?v=f0ad1d1"></script>
+<script src="js/sync.js?v=f0ad1d1"></script>
+<script src="js/templates.js?v=f0ad1d1"></script>
+<script src="js/forms.js?v=f0ad1d1"></script>
+<script src="js/folders.js?v=f0ad1d1"></script>
+<script src="js/trash.js?v=f0ad1d1"></script>
+<script src="js/pwa.js?v=f0ad1d1"></script>
+<script src="js/home.js?v=f0ad1d1"></script>
+<script src="js/memo.js?v=f0ad1d1"></script>
 </body>
 </html>

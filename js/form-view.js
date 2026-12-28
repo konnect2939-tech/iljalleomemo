@@ -57,7 +57,9 @@ const FormView = (() => {
   }
 
   function paint(look) {
-    const pane = Look.paint($('memo-pane'), look);
+    const pane = $('memo-pane');
+    pane.style.background = pane.style.color = ''; // 색을 되돌린 자유 메모
+    Look.paint(pane, look);
     pane.style.setProperty('--look', pane.style.background);
     pane.style.setProperty('--on', pane.style.color);
     $('form-look').replaceChildren(Look.glyph(look.icon, 26));
@@ -82,7 +84,6 @@ const FormView = (() => {
     doc = last = null;
     rows = [];
     $('form-cells').replaceChildren();
-    $('memo-pane').removeAttribute('style');
   }
 
   // 첫 빈칸으로 스크롤하고 커서를 둠 (체크 칸은 스크롤만). 화면 위쪽 30% 자리 → 키보드에 안 가림

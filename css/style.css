@@ -88,7 +88,7 @@ button.danger { color: var(--danger); }
 .tpl-top { background: var(--accent-soft); color: var(--accent-text); font-weight: 700; }
 .tpl-top:hover { background: var(--accent-soft); filter: brightness(0.97); }
 .icon { padding: 0 0.75rem; }
-.only-mobile, .home-only, .form-only, .sheets, .menu summary > svg { display: none; }
+.only-mobile, .home-only, .form-only, .fmt-grid, .fmt-wide, .sheets, .menu summary > svg { display: none; }
 
 /* 펼침 메뉴 (⋯ · 도구함) */
 .menu { position: relative; }
@@ -610,13 +610,50 @@ button.danger { color: var(--danger); }
   .form-pill .tool-menu > summary > [data-i18n] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   #form-next { margin-left: auto; min-width: 0; min-height: 48px; padding: 0 min(1.25rem, 3vw); white-space: normal; border-radius: 24px; background: var(--look); color: var(--on); font-size: 1rem; font-weight: 700; }
   .form-pill .tool-panel { bottom: calc(84px + env(safe-area-inset-bottom) + var(--kb, 0px)); max-height: calc(100dvh - var(--kb, 0px) - 10rem); }
-  /* 칸 안에서는 굵게·링크만 (제목·목록·구분선은 칸의 구조를 바꿈) */
-  .form-pill #tool-md .tool-grid > :not([data-fmt="bold"], [data-fmt="link"], [data-fmt="memoLink"]) { display: none; }
+  /* [Aa] 하나에 꾸미기 12개. 글꼴과 크기는 [글꼴과 크기]를 눌러야 펼쳐짐 */
+  .form-pill #tool-md, .form-pill .pc-style, .form-pill .tool-menu:not(.more) .fmt-wide ~ :not(.fmt-wide) { display: none; }
+  .form-pill .fmt-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  html:not([lang="ko"]) .form-pill .fmt-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } /* 긴 이름 */
+  .form-pill .fmt-wide { display: block; }
+  .fmt-grid button { display: grid; justify-items: center; align-content: center; gap: 2px; min-width: 0; min-height: 56px; padding: 0; background: transparent; }
+  .fmt-grid span { font-size: 19px; line-height: 26px; font-weight: 700; }
+  .fmt-grid small { font-size: min(0.75rem, 3.1vw); line-height: 1.25; text-align: center; white-space: normal; }
+  .fmt-grid mark { background: var(--h-mark); color: inherit; padding: 1px 6px; border-radius: 5px; }
+  /* 칸 안에서는 글자 꾸미기만 (제목·목록·구분선은 칸의 구조를 바꿈) */
+  body:not(.live-open) .fmt-grid > :not([data-fmt="bold"], [data-fmt="underline"], [data-fmt="strike"], [data-fmt="mark"], [data-fmt="link"]) { display: none; }
+  /* 자유 메모: 색을 안 정했으면 윗부분도 흰 종이 */
+  body.live-open .memo-pane { background: var(--h-paper); color: var(--h-ink); --look: #2B46E3; --on: #FFFFFF; }
+  body.live-open .form-top, body.live-open .form-cells { display: none; }
+  body.live-open .live { display: block; }
+  #live-link { display: block; max-width: 100%; margin-bottom: 8px; pointer-events: auto; text-align: left; }
   body.form-open .toast, body.form-open .install-hint { bottom: calc(92px + env(safe-area-inset-bottom) + var(--kb, 0px)); }
 }
 @media (prefers-reduced-motion: reduce) { .form-bars i { transition: none; } }
 @keyframes drawer-in { from { transform: translateX(-100%); } }
 @media (prefers-reduced-motion: reduce) { .sheet { transition: none; } .drawer[open] { animation: none; } }
+
+/* ---------- 쓰는 곳에서 바로 꾸며지는 글 (live-md.js). .on = 커서가 있는 줄, .m = 숨기는 기호. 기준은 design/v2/SPEC.md 05·06 ---------- */
+.live { display: none; flex: 1 0 auto; padding: 1.625rem 1.5rem 1.5rem; border-radius: 28px 28px 0 0; background: var(--h-paper); color: var(--h-ink); caret-color: var(--h-caret); outline: none; font-family: var(--memo-font, inherit); font-size: max(16px, 1.0625rem); line-height: 1.75; white-space: pre-wrap; -webkit-user-select: text; user-select: text; }
+.live .h1 { font-size: 1.6875rem; line-height: 2.375rem; font-weight: 760; letter-spacing: -0.045em }
+.live .h2 { font-size: 1.3125rem; line-height: 1.9375rem; font-weight: 700; letter-spacing: -0.035em }
+.live .h3 { font-size: 1.125rem; font-weight: 700; letter-spacing: -0.03em }
+.live .b { font-weight: 700 }
+.live .i { font-style: italic }
+.live .s { text-decoration: line-through }
+.live .u, .live .link { text-decoration: underline }
+.live .s.u, .live .s.link { text-decoration: line-through underline }
+.live .link { color: var(--h-caret) }
+.live .mark { background: var(--h-mark); border-radius: 4px }
+.live .code { background: var(--h-field) }
+.live .m, .live .fence, .live .quote { color: var(--h-sub) }
+.live .ln:not(.on) .m { font-size: 0; letter-spacing: 0 }
+.live .quote:not(.on) { padding-left: 16px }
+.live .rule:not(.on) { position: relative }
+.live .rule:not(.on)::after { content: ""; position: absolute; inset: 50% 0 auto; height: 2px; background: var(--h-field) }
+.live .ln:not(.on) .bullet::before { content: "•"; font-size: 1.0625rem; color: var(--h-ink) }
+.live .ln:not(.on) .box { padding: .6rem 0; cursor: pointer }
+.live .ln:not(.on) .box::before { content: ""; display: inline-block; width: 24px; height: 24px; margin-right: 10px; border-radius: 8px; background: var(--h-field); overflow: hidden; vertical-align: -6px; text-align: center; font-size: 15px; line-height: 24px; font-weight: 700 }
+.live .ln:not(.on) .box.done::before { content: "✓"; background: var(--look); color: var(--on) }
 
 /* ---------- 폰: 양식 펼치기 · 관리 · 만들기, 아래에서 올라오는 판 (forms.js · folders.js). 기준은 design/v2/SPEC.md 02·09·10·14~16 ----------
    화면을 눕혀 720px보다 넓어져도 적던 것이 그대로 보이게 @media 밖에 둠 */
