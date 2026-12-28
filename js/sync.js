@@ -4,10 +4,11 @@ const Sync = (() => {
   const PENDING_KEY = 'memo.v1.pending';   // { memos: {id: 기록}, templates: {…}, folders: {…}, erase: {id: true} } 아직 못 올린 것
   const STATE_KEY = 'memo.v1.sync';        // { userId, pulled: { memos: 시각, templates: 시각 }, base: { id: 마지막으로 올렸거나 비교한 서버 글의 updated_at } }
   const COLS = {
-    memos: ['id', 'content', 'title', 'tags', 'pinned', 'locked', 'source', 'external_id', 'template_id', 'folder_id', 'created_at', 'updated_at', 'deleted_at'],
-    templates: ['id', 'name', 'content', 'created_at', 'updated_at', 'deleted_at'],
-    folders: ['id', 'name', 'created_at', 'updated_at', 'deleted_at'],
+    memos: ['id', 'content', 'title', 'tags', 'pinned', 'locked', 'source', 'external_id', 'template_id', 'folder_id', 'color', 'icon', 'created_at', 'updated_at', 'deleted_at'],
+    templates: ['id', 'name', 'content', 'color', 'icon', 'position', 'created_at', 'updated_at', 'deleted_at'],
+    folders: ['id', 'name', 'color', 'position', 'created_at', 'updated_at', 'deleted_at'],
   };
+  const LOOK = ['color', 'icon', 'position']; // 2026-12-29에 받기 시작한 칸: 예전에 받은 글에는 없음(undefined) → 서버 값으로 채움
   const TABLES = Object.keys(COLS);
   const PAGE = 1000;
 
@@ -17,9 +18,18 @@ const Sync = (() => {
   pending.erase ||= {}; // 예전 버전에서 영구 삭제하고 못 올린 메모 id → 서버에서 행을 지움 (지금은 지운 기록을 올림, api.js erase)
   let state = readJson(STATE_KEY, { userId: null, pulled: {} });
   state.base ||= {}; // 예전에 저장된 상태와 호환
+  if (!state.look) {
+    // 색·아이콘·순서를 받으려고 한 번만 처음부터 다시 받음. 이미 다 올린 글은 서버와 같다고 적어 둠 → 그 뒤에 고쳐도 복사본이 안 생김
+    for (const t of TABLES) for (const x of Api.all(t)) if (!pending[t][x.id]) state.base[x.id] = x.updated_at;
+    state.pulled = {};
+    state.look = 1;
+    try { localStorage.setItem(STATE_KEY, JSON.stringify(state)); } catch { /* 다음에 열 때 다시 */ }
+  }
   const savePending = () => localStorage.setItem(PENDING_KEY, JSON.stringify(pending));
   const saveState = () => localStorage.setItem(STATE_KEY, JSON.stringify(state));
   const pick = (table, rec) => Object.fromEntries(COLS[table].map(c => [c, rec[c] ?? null]));
+  // 올릴 목록에 넣을 때: 아직 못 받은 칸은 빼 둠 → 비운 값으로 앱에서 정한 색을 덮지 않게
+  const draft = (table, rec) => Object.fromEntries(Object.entries(pick(table, rec)).filter(([c]) => !LOOK.includes(c) || rec[c] !== undefined));
   const time = s => (s ? new Date(s).getTime() : 0);
 
   let sb = null, channel = null, pushing = null, pullTimer = null;
@@ -31,7 +41,11 @@ const Sync = (() => {
     let changed = false;
     for (const r of remote) {
       const l = byId.get(r.id);
-      if (l && time(l.updated_at) >= time(r.updated_at)) continue;
+      if (l && time(l.updated_at) >= time(r.updated_at)) {
+        const lack = LOOK.filter(c => COLS[table]?.includes(c) && l[c] === undefined);
+        if (lack.length) { byId.set(r.id, { ...l, ...Object.fromEntries(lack.map(c => [c, r[c] ?? null])) }); changed = true; }
+        continue;
+      }
       byId.set(r.id, { ...l, ...pick(table, r) });
       changed = true;
     }
@@ -60,6 +74,7 @@ const Sync = (() => {
     for (const r of rows) {
       const mine = pending[table][r.id];
       if (!mine) continue;
+      for (const c of LOOK) if (COLS[table].includes(c) && mine[c] === undefined) mine[c] = r[c] ?? null;
       state.base[r.id] = r.updated_at; // 비교했음 → 다시 받아도 또 복사하지 않음
       if (time(r.updated_at) > time(mine.updated_at)) delete pending[table][r.id];
     }
@@ -69,7 +84,7 @@ const Sync = (() => {
 
   // 저장할 때마다 불림 → 올릴 목록에 넣고 곧바로 올리기 시도
   function enqueue(table, rec) {
-    pending[table][rec.id] = pick(table, rec);
+    pending[table][rec.id] = draft(table, rec);
     if (pushing) again = true;
     try { savePending(); } catch { /* 저장 공간 부족: 메모 자체는 이미 저장됨, 다음에 전체 비교로 복구 */ }
     push();
@@ -82,8 +97,8 @@ const Sync = (() => {
       for (const table of TABLES) {
         if (!Object.keys(pending[table]).length || !navigator.onLine) continue;
         // 올리기 직전에 받아서 비교 → 그 사이 다른 기기에서 고친 글을 모르고 덮지 않게
-        if (table !== 'folders' && !await pullTable(table)) continue;
-        const rows = Object.values(pending[table]);
+        if (!await pullTable(table)) continue;
+        const rows = Object.values(pending[table]).map(r => pick(table, r));
         if (!rows.length || !sb) continue;
         const { error } = await sb.from(table).upsert(rows);
         if (error) { console.warn('[sync] push', table, error.message); continue; }
@@ -157,8 +172,8 @@ const Sync = (() => {
     sb = Auth.client();
     // 이 브라우저에서 이 계정으로 처음 로그인 → 브라우저의 메모·템플릿·폴더 전체를 올릴 목록에 넣음 (UUID라 중복 없음)
     if (state.userId !== user.id) {
-      state = { userId: user.id, pulled: {}, base: {} };
-      for (const table of TABLES) for (const rec of Api.all(table)) if (!Api.isUntouchedSeed(rec)) pending[table][rec.id] = pick(table, rec);
+      state = { userId: user.id, pulled: {}, base: {}, look: 1 };
+      for (const table of TABLES) for (const rec of Api.all(table)) if (!Api.isUntouchedSeed(rec)) pending[table][rec.id] = draft(table, rec);
       savePending(); saveState();
     }
     Api.onWrite = enqueue;

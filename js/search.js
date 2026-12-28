@@ -39,6 +39,21 @@ const Search = (() => {
   const chosung = text => text.replace(/[가-힣]/g, c => CHO[Math.floor((c.charCodeAt(0) - 0xAC00) / 588)]);
   const isChosung = q => /^[ㄱ-ㅎ]+$/.test(q);
 
+  // 찾은 글자의 자리 [시작, 끝) — 형광 표시용. 겹치면 하나로 합침 (앱 text.dart hitRanges와 같음)
+  function hitRanges(text, query) {
+    const low = text.toLowerCase(), cho = chosung(low), all = [], out = [];
+    if (low.length !== text.length) return []; // 소문자로 바꾸면 길이가 달라지는 드문 글자 → 자리가 어긋나니 표시 안 함
+    for (const q of query.toLowerCase().split(/\s+/).filter(Boolean)) {
+      const from = isChosung(q) ? cho : low;
+      for (let i = from.indexOf(q); i >= 0; i = from.indexOf(q, i + q.length)) all.push([i, i + q.length]);
+    }
+    for (const r of all.sort((a, b) => a[0] - b[0])) {
+      const last = out.at(-1);
+      if (last && r[0] <= last[1]) last[1] = Math.max(last[1], r[1]); else out.push(r);
+    }
+    return out;
+  }
+
   // 검색: 모든 단어 AND. "#태그"=태그, 초성만 입력=초성 검색
   // ponytail: 전체 메모 선형 검색(매번 plain/초성 계산), 수천 개 넘으면 서버 PGroonga로
   // folder: 폴더 id (null = 전체). 검색어가 있으면 폴더와 상관없이 전체에서 찾음 (넣어 둔 메모를 못 찾는 일 방지)
@@ -101,5 +116,5 @@ const Search = (() => {
   const backlinks = (target, memos) =>
     target.title ? memos.filter(m => m.id !== target.id && extractLinks(m.content).includes(target.title)) : [];
 
-  return { extractTags, extractLinks, titleOf, plain, chosung, filter, allTags, similar, backlinks };
+  return { extractTags, extractLinks, titleOf, plain, chosung, hitRanges, filter, allTags, similar, backlinks };
 })();

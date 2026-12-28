@@ -28,7 +28,7 @@
   }
 
   const readJson = key => { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch { return {}; } };
-  const ui = { currentId: null, mode: 'edit', lang: null, theme: 'system', fontScale: 1, fontFamily: 'system', ...readJson(UI_KEY) };
+  const ui = { currentId: null, mode: 'edit', lang: null, sort: 'updated', closedFolders: [], theme: 'system', fontScale: 1, fontFamily: 'system', ...readJson(UI_KEY) };
   const saveUi = () => localStorage.setItem(UI_KEY, JSON.stringify(ui));
   const current = () => (ui.currentId && Api.get(ui.currentId)) || null;
   const filters = { query: '', tag: null, from: '', to: '', source: '', folder: null };
@@ -75,9 +75,11 @@
     document.documentElement.style.setProperty('--memo-font', FONTS[ui.fontFamily].css);
     document.querySelectorAll('[data-font]').forEach(b => b.setAttribute('aria-pressed', b.dataset.font === ui.fontFamily));
     $('btn-theme').textContent = `${t('theme')}: ${t('theme_' + ui.theme)}`;
-    // 폰 상단 상태 표시줄 색 = 헤더 색 (라이트/다크)
-    document.querySelector('meta[name="theme-color"]').content = getComputedStyle(document.documentElement).getPropertyValue('--panel').trim();
+    tintBar();
   }
+  // 폰 상단 상태 표시줄 색 = 지금 보이는 윗줄 색 (홈과 편집 화면, 라이트/다크가 다름)
+  const tintBar = () => { document.querySelector('meta[name="theme-color"]').content = getComputedStyle($('topbar')).backgroundColor; };
+  function showEditor(on) { document.body.classList.toggle('show-editor', on); tintBar(); }
 
   // ---------- 렌더링 ----------
   function renderTags() {
@@ -150,7 +152,7 @@
 
   // ---------- 스와이프 (터치): 오른쪽 → 🔒 잠금 · 📁 이동 · 🗑 삭제 버튼, 왼쪽 → 바로 고정 켜기/끄기 ----------
   // PC(마우스)는 편집 화면 ⋯ 메뉴에 같은 기능
-  const REVEAL = 206, TRIGGER = 72;
+  const TRIGGER = 72, reveal = () => (narrow.matches ? 222 : 206);
   let openRow = null;
   function closeRow() {
     if (!openRow) return;
@@ -160,6 +162,7 @@
     openRow = null;
   }
   function bindSwipe(li, item, m) {
+    const REVEAL = reveal();
     let x0 = 0, y0 = 0, dx = 0, id = null, dragging = false;
     item.addEventListener('pointerdown', e => {
       if (e.pointerType === 'mouse') return;
@@ -194,27 +197,41 @@
     item.addEventListener('pointercancel', end);
   }
 
+  // 메모 한 줄 = 앞의 버튼(b) + 밀었을 때 뒤에서 보이는 버튼들 (키보드·스크린리더는 ⋯ 메뉴 사용)
+  function swipeRow(m, b) {
+    const make = (tag, cls, ...kids) => { const e = document.createElement(tag); e.className = cls; e.append(...kids); return e; };
+    const face = (icon, emoji, label) => (narrow.matches ? [Look.icon(icon, 22), label] : [`${emoji}\n${label}`]);
+    const act = (cls, kids, run) => { const x = make('button', cls, ...kids); x.tabIndex = -1; x.onclick = () => { closeRow(); run(); }; return x; };
+    const acts = make('div', 'swipe-actions',
+      act('swipe-lock', face('lock', '🔒', m.locked ? t('lockOff') : t('lockOn')), () => lockToggle(m.id)),
+      act('swipe-move', face('folder', '📁', t('moveShort')), () => moveToFolder(m.id)),
+      act('swipe-del', face('trash', '🗑', t('delete')), () => removeMemo(m.id)));
+    const label = m.pinned ? t('unpin') : t('pin');
+    const pin = make('div', 'swipe-pin', ...(narrow.matches ? [Look.icon('pin', 22), label] : ['📌 ' + label]));
+    acts.setAttribute('aria-hidden', 'true');
+    pin.setAttribute('aria-hidden', 'true');
+    const li = make('li', 'swipe-row', acts, pin, b);
+    b.onclick = () => {
+      if (Date.now() - (b.swipedAt || 0) < 400) return;
+      if (li.classList.contains('open')) return closeRow();
+      openMemo(m.id);
+    };
+    bindSwipe(li, b, m);
+    return li;
+  }
+
   function renderList() {
     renderFolders();
     openRow = null;
+    if (narrow.matches) return Home.renderList();
     const all = visible();
     const memos = Search.filter(all, filters);
     const make = (tag, cls, text) => { const s = document.createElement(tag); s.className = cls; if (text != null) s.textContent = text; return s; };
     const folderIds = Api.listFolders().map(f => f.id);
     const pinnedN = memos.filter(m => m.pinned).length; // Search.filter가 고정 메모를 맨 위로 정렬
     $('memo-list').replaceChildren(...memos.flatMap((m, i) => {
-      const li = make('li', 'swipe-row');
       // 고정 메모가 있으면 "고정됨" · "메모" 묶음 제목
       const head = pinnedN && (i === 0 ? t('pinnedGroup') : i === pinnedN ? t('notesGroup') : null);
-      // 밀었을 때 뒤에서 보이는 버튼들 (키보드·스크린리더는 ⋯ 메뉴 사용)
-      const acts = make('div', 'swipe-actions');
-      acts.setAttribute('aria-hidden', 'true');
-      const act = (cls, label, run) => { const b = make('button', cls, label); b.tabIndex = -1; b.onclick = () => { closeRow(); run(); }; return b; };
-      acts.append(act('swipe-lock', '🔒\n' + (m.locked ? t('lockOff') : t('lockOn')), () => lockToggle(m.id)),
-        act('swipe-move', '📁\n' + t('moveShort'), () => moveToFolder(m.id)),
-        act('swipe-del', '🗑\n' + t('delete'), () => removeMemo(m.id)));
-      const pin = make('div', 'swipe-pin', '📌 ' + (m.pinned ? t('unpin') : t('pin')));
-      pin.setAttribute('aria-hidden', 'true');
       const b = make('button', 'memo-item');
       b.dataset.id = m.id;
       if (m.id === ui.currentId) b.setAttribute('aria-current', 'true');
@@ -228,13 +245,7 @@
         title,
         make('span', 'snippet', isHidden(m) ? t('lockedSnippet') : snippet(m)),
         make('span', 'date', fmtDate(m.updated_at) + (folder ? ` · 📁 ${folder.name}` : '')));
-      b.onclick = () => {
-        if (Date.now() - (b.swipedAt || 0) < 400) return;
-        if (li.classList.contains('open')) return closeRow();
-        openMemo(m.id);
-      };
-      bindSwipe(li, b, m);
-      li.append(acts, pin, b);
+      const li = swipeRow(m, b);
       return head ? [make('li', 'group-name', head), li] : [li];
     }));
     $('empty-list').hidden = memos.length > 0;
@@ -282,7 +293,7 @@
     $('no-memo').hidden = !!m;
     $('locked-pane').hidden = !hidden;
     $('memo-pane').hidden = !m || hidden;
-    if (!m) { document.body.classList.remove('show-editor'); return; }
+    if (!m) { showEditor(false); return; }
     if (hidden) return;
     $('content').value = m.content;
     setMode(ui.mode, false);
@@ -385,23 +396,24 @@
     ui.currentId = id;
     saveUi();
     renderEditor(); renderList(); renderTags();
-    document.body.classList.add('show-editor');
+    showEditor(true);
   }
 
-  function newMemo(content = '') {
+  function newMemo(content = '', templateId = null) {
     flushSave();
     dropIfEmpty(ui.currentId);
+    if (Home.searching) Home.setSearching(false);
     Object.assign(filters, { query: '', tag: null });
     $('search').value = '';
     let m;
     // 폴더를 보고 있으면 그 폴더에 (묻지 않음), 아니면 폴더 없이
-    try { m = Api.create({ content, title: Search.titleOf(content), tags: Search.extractTags(content), folder_id: filters.folder }); }
+    try { m = Api.create({ content, title: Search.titleOf(content), tags: Search.extractTags(content), folder_id: filters.folder, template_id: templateId }); }
     catch { toast(t('storageFull')); return; }
     ui.currentId = m.id;
     ui.mode = 'edit';
     saveUi();
     renderTags(); renderList(); renderEditor();
-    document.body.classList.add('show-editor');
+    showEditor(true);
     const ta = $('content');
     ta.focus();
     ta.setSelectionRange(ta.value.length, ta.value.length);
@@ -478,15 +490,17 @@
   }
 
   // 템플릿 적용: 지금 메모가 비어 있으면 채우고, 아니면 새 메모로
-  function useTemplate(content) {
+  // 어떤 템플릿으로 썼는지도 저장 → 목록의 색과 채운 칸, 앱에서 칸으로 열기
+  function useTemplate({ id, content }) {
     const m = current();
     if (m && !isHidden(m) && !$('content').value.trim()) {
       $('content').value = content;
       dirty = true;
       flushSave();
+      Api.update(m.id, { template_id: id });
       setMode('edit', false);
-      document.body.classList.add('show-editor');
-    } else if (!newMemo(content)) return;
+      showEditor(true);
+    } else if (!newMemo(content, id)) return;
     ui.bareTpl = { id: ui.currentId, at: current().updated_at };
     saveUi();
     const ta = $('content'), p = Templates.cursorPos(ta.value);
@@ -534,7 +548,7 @@
     $('btn-new').onclick = () => newMemo();
     $('btn-back').onclick = goBack;
     // 검색은 폴더와 상관없이 전체에서 → 검색어를 치면 [전체]로
-    $('search').oninput = e => { filters.query = e.target.value; if (filters.query.trim()) filters.folder = null; renderList(); };
+    $('search').oninput = e => { filters.query = e.target.value; if (filters.query.trim() && !narrow.matches) filters.folder = null; renderList(); };
     $('search').onkeydown = e => {
       if (e.key !== 'Enter' || e.isComposing) return;
       const first = $('memo-list').querySelector('.memo-item');
@@ -582,6 +596,7 @@
     Folders.init();
     Trash.init({ onChange: () => { renderList(); renderTags(); }, isHidden, toast });
     $('btn-trash').onclick = () => Trash.open();
+    Home.init({ ui, saveUi, filters, narrow, visible, isHidden, displayTitle, swipeRow, renderList, renderTags, newMemo: () => newMemo(), useTemplate, openForms: () => Templates.open(useTemplate) });
     Api.onFoldersChange(() => { renderList(); renderMeta(); });
     $('btn-delete').onclick = deleteMemo;
 
@@ -680,7 +695,7 @@
       ui.lang = I18n.lang === 'ko' ? 'en' : 'ko';
       saveUi();
       await I18n.load(ui.lang);
-      applyPrefs(); renderTags(); renderList(); renderEditor();
+      applyPrefs(); Home.layout(); renderTags(); renderList(); renderEditor();
     };
 
     // 파일 끌어다 놓기로 가져오기
@@ -691,11 +706,13 @@
     document.addEventListener('keydown', e => {
       const mod = e.ctrlKey || e.metaKey;
       const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
-      if (e.altKey && e.code === 'KeyN') { e.preventDefault(); newMemo(); }
+      if (narrow.matches && ((mod && e.code === 'KeyK') || (e.key === '/' && !typing))) { e.preventDefault(); if (!document.body.classList.contains('show-editor')) Home.setSearching(true); }
+      else if (e.altKey && e.code === 'KeyN') { e.preventDefault(); newMemo(); }
       else if ((mod && e.code === 'KeyK') || (e.key === '/' && !typing)) { e.preventDefault(); $('search').focus(); $('search').select(); }
       else if (mod && e.code === 'KeyE' && current() && !isHidden(current())) { e.preventDefault(); flushSave(); setMode(ui.mode === 'edit' ? 'view' : 'edit'); }
       else if (e.key === 'Escape' && !document.querySelector('dialog[open]')) { // 대화상자 닫기용 Esc는 대화상자만 닫음
         if (document.activeElement === $('search') && $('search').value) { $('search').value = ''; filters.query = ''; renderList(); }
+        else if (Home.searching) Home.setSearching(false);
         else if (narrow.matches && current()) goBack();
       }
     });
@@ -738,9 +755,11 @@
     Templates.receive(toast);
     addEventListener('hashchange', () => Templates.receive(toast));
     Pwa.init(); // 오프라인용 저장 + 폰 첫 방문 "홈 화면에 추가" 안내
-    // 마지막 작성 중 메모 복원, 없거나 잠긴 메모면 바로 빈 메모 커서
+    // 폰은 앱과 같이 목록부터 (2026-12-29). 비워 둔 메모는 여기서 정리됨
+    if (narrow.matches) return goBack();
+    // PC: 마지막 작성 중 메모 복원, 없거나 잠긴 메모면 바로 빈 메모 커서
     if (!current() || current().locked) return newMemo();
-    document.body.classList.add('show-editor');
+    showEditor(true);
     if (ui.mode === 'edit') $('content').focus();
   }
 

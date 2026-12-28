@@ -243,5 +243,22 @@
   "trashEraseOne": "\"{name}\" 메모를 영구 삭제할까요? 다시 되살릴 수 없어요.",
   "trashEraseAll": "휴지통의 메모 {n}개를 모두 영구 삭제할까요? 다시 되살릴 수 없어요.",
   "trashEmptyAll": "휴지통 비우기",
-  "trashErased": "영구 삭제했어요"
+  "trashErased": "영구 삭제했어요",
+  "search": "검색",
+  "searchHint": "#태그 · 초성",
+  "searchClose": "검색 닫기",
+  "folderOpen": "폴더 열기",
+  "homeHint": "메모 작성",
+  "formsAll": "양식 모두 펼치기",
+  "dayToday": "오늘",
+  "dayYesterday": "어제",
+  "dayThisMonth": "이번 달",
+  "dayExample": "예시",
+  "sort": "정렬",
+  "sortUpdated": "최근 수정순",
+  "sortFolder": "폴더별",
+  "sortCreated": "만든 날짜순",
+  "formNone": "{n}칸만 채우면 끝",
+  "formSome": "{n}칸 중 {m}칸 채웠어요",
+  "emptyFolderPhone": "이 폴더는 비어 있어요. 메모를 오른쪽으로 밀고 [이동]을 누르면 넣을 수 있어요."
 }

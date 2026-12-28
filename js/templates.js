@@ -55,7 +55,7 @@ const Templates = (() => {
     show(showPicker, t('tplPickTitle'),
       list.length ? el('div', { className: 'tpl-list' }, ...list.map(x => btn(x.name, () => {
         $('tpl-dialog').close();
-        onPick?.(x.content);
+        onPick?.(x);
       }, 'tpl-item'))) : emptyMsg(),
       actions(btn(t('tplManage'), showManage), btn(t('tplNew'), () => showEdit(null, showPicker), 'primary'))); // 새 템플릿은 첫 화면에서 바로
   }
@@ -153,11 +153,13 @@ const Templates = (() => {
   // + 사용 방법 안내 메모 (…101, 앱과 버튼이 달라 글도 다름). 앱을 열 때마다 없던 것은 넣고, 안 고친 것은 새 버전으로
   // 01~04의 본문은 바꾸지 않음 → 그 양식으로 쓴 예전 메모가 앱에서 칸으로 안 열림
   function seedExamples() {
+    const ORDER = [4, 2, 11, 5, 12, 8, 10, 6, 7, 3, 9, 13, 1]; // 보이는 순서 (앞의 4개가 홈에, 사용자 결정 2026-12-28)
     const examples = [['tplExampleName', 'template'], ['tplMeetingName', 'tplMeeting'], ['tplCheckName', 'tplCheck'],
       ['tplDailyName', 'tplDaily'], ['tplGuideName', 'tplGuide'], ['tplTodoName', 'tplTodo'], ['tplMorningName', 'tplMorning'],
       ['tplExamName', 'tplExam'], ['tplMistakeName', 'tplMistake'], ['tplLectureName', 'tplLecture'],
       ['tplAssignmentName', 'tplAssignment'], ['tplRecipeName', 'tplRecipe'], ['tplShoppingName', 'tplShopping']]
-      .map(([n, c], i) => ({ id: `00000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`, name: t(n), content: t(c) }));
+      .map(([n, c], i) => ({ id: `00000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`, name: t(n), content: t(c),
+        position: Date.parse('2000-01-01T00:00:00Z') + 1 + ORDER.indexOf(i + 1) }));
     const guide = t('guideMemo');
     try {
       Api.seed('templates', examples);
@@ -165,7 +167,7 @@ const Templates = (() => {
     } catch { /* 저장 공간 부족이면 예시 없이 */ }
   }
 
-  // cb(content): 고른 템플릿 본문을 받아 메모에 채움
+  // cb(템플릿): 고른 템플릿으로 메모를 시작
   function open(cb) {
     onPick = cb;
     if (!watching) {

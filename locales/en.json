@@ -243,5 +243,22 @@
   "trashEraseOne": "Delete \"{name}\" forever? This can't be undone.",
   "trashEraseAll": "Delete all {n} notes in trash forever? This can't be undone.",
   "trashEmptyAll": "Empty trash",
-  "trashErased": "Deleted forever"
+  "trashErased": "Deleted forever",
+  "search": "Search",
+  "searchHint": "Word or #tag",
+  "searchClose": "Close search",
+  "folderOpen": "Open folders",
+  "homeHint": "Write a memo",
+  "formsAll": "Show all templates",
+  "dayToday": "Today",
+  "dayYesterday": "Yesterday",
+  "dayThisMonth": "This month",
+  "dayExample": "Example",
+  "sort": "Sort",
+  "sortUpdated": "Recently edited",
+  "sortFolder": "By folder",
+  "sortCreated": "By date created",
+  "formNone": "{n} to fill in",
+  "formSome": "{m} of {n} filled in",
+  "emptyFolderPhone": "This folder is empty. Swipe a memo right and tap Move to put it here."
 }

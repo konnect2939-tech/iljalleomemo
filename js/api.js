@@ -21,6 +21,9 @@ const Api = (() => {
   // 예시 템플릿·안내 메모: 고정 id + 오래된 시각 → 기기마다 같은 행, 목록 맨 아래, 지운 기록은 남겨서 다시 안 생김 (서버 purge_trash도 같은 규칙)
   const SEED_TIME = '2000-01-01T00:00:00.000Z';
   const isSeed = id => id.startsWith('00000000-0000-4000-8000-');
+  // 순서: 정한 순서(position), 없으면 만든 순. 순서가 없는 예시는 id 순 (앱 db.dart _order와 같음)
+  const order = x => x.position ?? Date.parse(x.created_at) + (isSeed(x.id) ? +x.id.slice(-3) : 0);
+  const byOrder = (a, b) => order(a) - order(b) || a.created_at.localeCompare(b.created_at);
   const keep = limit => x => !x.deleted_at || isSeed(x.id) || new Date(x.deleted_at).getTime() > limit;
   // 저장할 때마다 sync.js에 알림 (로그인 안 했으면 아무것도 안 함)
   const wrote = (table, rec) => api.onWrite && api.onWrite(table, { ...rec });
@@ -49,6 +52,7 @@ const Api = (() => {
   const api = {
     onWrite: null, // (table, record) => {} — sync.js가 설정
     trashDays: TRASH_DAYS,
+    isSeed,
     // 처음 넣은 그대로인 예시 (첫 로그인 업로드에서 빼서, 다른 기기에서 지운 기록을 덮어쓰지 않게)
     isUntouchedSeed: x => isSeed(x.id) && x.updated_at === SEED_TIME,
     // 삭제(deleted_at)된 메모는 목록·검색에서 제외
@@ -108,11 +112,19 @@ const Api = (() => {
     onChange(cb) { listeners[KEY].push(cb); },
 
     // ---------- 사용자 템플릿 ----------
-    listTemplates: () => templates.filter(x => !x.deleted_at).sort((a, b) => a.name.localeCompare(b.name)),
+    listTemplates: () => templates.filter(x => !x.deleted_at).sort(byOrder),
     getTemplate: id => { const x = findTpl(id); return x && !x.deleted_at ? x : undefined; },
     createTemplate(fields = {}) {
       const t = now();
-      const x = { id: newId(), name: '', content: '', created_at: t, updated_at: t, deleted_at: null, ...fields };
+      // 새 양식은 내 양식들 뒤, 손대지 않은 예시들 앞 (앱 createTemplate과 같음). 뒤에 예시가 없으면 비워 둠 = 맨 뒤
+      const all = api.listTemplates(), at = all.findLastIndex(x => !api.isUntouchedSeed(x)) + 1;
+      let position = null;
+      if (at < all.length) {
+        const next = order(all[at]);
+        // 1e9 = 예시들과 넉넉히 떨어뜨림 → 뒤에 새 양식이 계속 들어갈 자리
+        position = at ? Math.min(order(all[at - 1]) + 1000, (order(all[at - 1]) + next) / 2) : next - 1e9;
+      }
+      const x = { id: newId(), name: '', content: '', position, created_at: t, updated_at: t, deleted_at: null, ...fields };
       templates.push(x);
       persistTpl();
       wrote('templates', x);
@@ -157,7 +169,7 @@ const Api = (() => {
     onTemplatesChange(cb) { listeners[TPL_KEY].push(cb); },
 
     // ---------- 폴더 (선택 기능, 결정 0006) ----------
-    listFolders: () => folders.filter(x => !x.deleted_at).sort((a, b) => a.created_at.localeCompare(b.created_at)),
+    listFolders: () => folders.filter(x => !x.deleted_at).sort(byOrder),
     getFolder: id => { const x = findFolder(id); return x && !x.deleted_at ? x : undefined; },
     createFolder(name) {
       const t = now();
