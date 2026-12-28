@@ -139,7 +139,9 @@ const Api = (() => {
       for (const fields of list) {
         const old = rows.find(x => x.id === fields.id);
         if (old) {
-          if (!api.isUntouchedSeed(old) || old.deleted_at || (table === 'templates' && old.content !== fields.content)) continue;
+          // 본문이 'tplTodo' 같은 문구 키 그대로면 = 1b7e56f 배포 직후 옛 언어 파일로 잘못 들어간 것 → 바르게 고침
+          const broken = /^tpl[A-Z][A-Za-z]+$/.test(old.content);
+          if (!api.isUntouchedSeed(old) || old.deleted_at || (table === 'templates' && old.content !== fields.content && !broken)) continue;
           if (Object.keys(fields).every(k => JSON.stringify(old[k]) === JSON.stringify(fields[k]))) continue;
           Object.assign(old, fields);
           changed = true;

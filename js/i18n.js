@@ -1,9 +1,10 @@
 // 다국어: locales/{lang}.json 로드, data-i18n / data-i18n-ph / data-i18n-title 속성에 적용
 const I18n = (() => {
   let dict = {}, lang = 'ko';
+  const ver = new URL(document.currentScript.src).search; // 배포 때 붙는 ?v=커밋 → 새 코드가 옛 언어 파일(저장본)과 섞이지 않게
 
   async function load(l) {
-    const res = await fetch(`locales/${l}.json`);
+    const res = await fetch(`locales/${l}.json${ver}`);
     if (!res.ok) throw new Error(res.status);
     dict = await res.json();
     lang = l;
