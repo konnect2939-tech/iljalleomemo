@@ -129,19 +129,27 @@ const Api = (() => {
     removeTemplate(id) { const x = findTpl(id); if (x) { x.deleted_at = x.updated_at = now(); persistTpl(); wrote('templates', x); } },
     // 예시: 그 id가 한 번도 없었으면 넣음 (쓰던 사람도 받음). 지운 기록이 있으면 안 넣음.
     // 예전 버전에서 받은 같은 이름의 예시가 있으면(지운 것 포함) 겹치지 않게 지운 기록으로만 넣음
+    // 이미 있으면 안 고친 것만 새 버전으로 (템플릿은 본문이 같을 때만 이름을). updated_at은 그대로 → 서버에 안 올림
     seed(table, list) {
       const rows = table === 'memos' ? memos : templates;
       const base = table === 'memos'
         ? { content: '', title: '', tags: [], pinned: false, locked: false, source: 'local', external_id: null, folder_id: null }
         : { name: '', content: '' };
-      let added = false;
+      let changed = false;
       for (const fields of list) {
-        if (rows.some(x => x.id === fields.id)) continue;
+        const old = rows.find(x => x.id === fields.id);
+        if (old) {
+          if (!api.isUntouchedSeed(old) || old.deleted_at || (table === 'templates' && old.content !== fields.content)) continue;
+          if (Object.keys(fields).every(k => JSON.stringify(old[k]) === JSON.stringify(fields[k]))) continue;
+          Object.assign(old, fields);
+          changed = true;
+          continue;
+        }
         const dup = table === 'templates' && rows.some(x => x.name === fields.name);
         rows.push({ ...base, ...fields, created_at: SEED_TIME, updated_at: SEED_TIME, deleted_at: dup ? SEED_TIME : null });
-        added = true;
+        changed = true;
       }
-      if (added) (table === 'memos' ? persist : persistTpl)();
+      if (changed) (table === 'memos' ? persist : persistTpl)();
     },
     onTemplatesChange(cb) { listeners[TPL_KEY].push(cb); },
 
