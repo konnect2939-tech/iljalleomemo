@@ -34,7 +34,15 @@
   const filters = { query: '', tag: null, from: '', to: '', source: '', folder: null };
   let saveTimer = null, dirty = false, toastTimer = null, mode = ui.mode; // mode = 지금 화면. 칸으로 쓰는 메모는 늘 편집부터라 ui.mode와 다를 수 있음
 
+  // 보기 화면에 허용하는 것: md가 만드는 것 + <u>·<mark> 등 글자 꾸밈. 입력창·버튼·style은 막음 (받은 글이 가짜 로그인 창을 그리지 못하게)
+  const SAFE_HTML = {
+    ALLOWED_TAGS: ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'br', 'hr', 'a', 'img', 'strong', 'b', 'em', 'i', 'u', 's', 'del', 'mark', 'sub', 'sup', 'kbd', 'code', 'pre',
+      'blockquote', 'ul', 'ol', 'li', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'details', 'summary', 'input'],
+    ALLOWED_ATTR: ['href', 'src', 'alt', 'title', 'align', 'start', 'type', 'checked', 'disabled'],
+    ALLOW_DATA_ATTR: false,
+  };
   DOMPurify.addHook('afterSanitizeAttributes', n => {
+    if (n.tagName === 'INPUT' && n.getAttribute('type') !== 'checkbox') { n.remove(); return; }
     if (n.tagName === 'A' && !n.getAttribute('href')?.startsWith('#memo:')) { n.target = '_blank'; n.rel = 'noopener noreferrer'; }
   });
 
@@ -379,7 +387,7 @@
     if (!md.trim()) { p.replaceChildren(); const e = document.createElement('p'); e.className = 'empty'; e.textContent = t('emptyMemo'); p.append(e); return; }
     // [[제목]] → 메모 링크
     const linked = md.replace(/\[\[([^\]\n]+)\]\]/g, (_, x) => `[${x}](#memo:${encodeURIComponent(x.trim())})`);
-    p.innerHTML = DOMPurify.sanitize(marked.parse(linked, { gfm: true, breaks: true }));
+    p.innerHTML = DOMPurify.sanitize(marked.parse(linked, { gfm: true, breaks: true }), SAFE_HTML);
     // ponytail: n번째 체크박스 = 본문의 n번째 "- [ ]" 가정, 코드블록 안의 "- [ ]"가 있으면 순서가 어긋남
     p.querySelectorAll('input[type=checkbox]').forEach((cb, i) => { cb.disabled = false; cb.dataset.idx = i; });
   }

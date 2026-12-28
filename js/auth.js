@@ -17,13 +17,39 @@ const Auth = (() => {
   const hasStoredSession = () => !!localStorage.getItem(SESSION_KEY);
   const urlParams = () => new URLSearchParams(location.hash.slice(1) + '&' + location.search.slice(1));
   const hasCallback = () => ['access_token', 'code', 'error', 'error_description'].some(k => urlParams().has(k));
+  // 주소에 로그인 정보가 든 링크는 누구나 만들 수 있음 (남의 계정으로 로그인되면 이 브라우저의 메모가 그 계정에 올라감)
+  // → 이 탭에서 방금 시작한 로그인이나 이미 로그인한 계정이 아니면 먼저 묻고, 그 전에는 주소의 로그인 정보를 쓰지 않음
+  const STARTED_KEY = 'memo.v1.authStarted';
+  let urlTrusted = false;
+  function startedHere() {
+    const at = Number(sessionStorage.getItem(STARTED_KEY));
+    sessionStorage.removeItem(STARTED_KEY);
+    return Date.now() - at < 600e3;
+  }
+  function tokenUser(token) { // 표시용. 진짜인지는 로그인할 때 서버가 확인
+    try {
+      const b = atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'));
+      const c = JSON.parse(new TextDecoder().decode(Uint8Array.from(b, x => x.charCodeAt(0))));
+      return c.sub ? { id: c.sub, email: c.email || c.sub } : null;
+    } catch { return null; }
+  }
+  const storedUserId = () => { try { return JSON.parse(localStorage.getItem(SESSION_KEY)).user.id; } catch { return null; } };
+  function askLink(email) {
+    open('link');
+    $('auth-link-info').textContent = t('authLinkInfo', { email });
+    return new Promise(done => {
+      $('auth-link-go').onclick = () => { done(true); $('auth-dialog').close(); };
+      $('auth-link-no').onclick = () => $('auth-dialog').close();
+      $('auth-dialog').addEventListener('close', () => done(false), { once: true });
+    });
+  }
   const redirectTo = () => location.origin + location.pathname;
 
   function emit(u) { listeners.forEach(cb => { try { cb(u); } catch (e) { console.error(e); } }); }
 
   function client() {
     if (sb) return sb;
-    sb = supabase.createClient(Config.SUPABASE_URL, Config.SUPABASE_KEY);
+    sb = supabase.createClient(Config.SUPABASE_URL, Config.SUPABASE_KEY, { auth: { detectSessionInUrl: urlTrusted } });
     // 콜백 안에서 다른 supabase 함수를 await 하지 않는다 (공식 문서: 교착 위험)
     sb.auth.onAuthStateChange((event, session) => {
       const prev = user?.id, asked = pending?.id, u = session?.user ?? null;
@@ -71,10 +97,11 @@ const Auth = (() => {
     if (!user && (view === 'account' || view === 'delete')) view = 'main';
     if (pending && view === 'main') view = 'consent';
     const isNew = view === 'consent' && isNewAccount(pending, Date.now());
-    $('auth-title').textContent = t({ main: 'authTitle', account: 'authAccountTitle', newpw: 'authNewPasswordTitle', delete: 'authDelete', consent: isNew ? 'consentTitleNew' : 'consentTitle' }[view]);
+    $('auth-title').textContent = t({ main: 'authTitle', account: 'authAccountTitle', newpw: 'authNewPasswordTitle', delete: 'authDelete', link: 'authLinkTitle', consent: isNew ? 'consentTitleNew' : 'consentTitle' }[view]);
     $('auth-main').hidden = view !== 'main';
     $('auth-consent').hidden = view !== 'consent';
     $('auth-consent-no').textContent = t(isNew ? 'consentNo' : 'authSignOut');
+    $('auth-link').hidden = view !== 'link';
     $('auth-account').hidden = view !== 'account';
     $('auth-newpw').hidden = view !== 'newpw';
     $('auth-delete-view').hidden = view !== 'delete';
@@ -110,6 +137,7 @@ const Auth = (() => {
   const ok = ({ data, error }) => { if (error) throw error; return data; };
 
   function socialSignIn(b) {
+    sessionStorage.setItem(STARTED_KEY, Date.now());
     run(b, async () => ok(await client().auth.signInWithOAuth({ provider: b.dataset.provider, options: { redirectTo: redirectTo(), queryParams: { prompt: 'select_account' } } })));
   }
 
@@ -193,11 +221,21 @@ const Auth = (() => {
     $('auth-delete-export').onclick = () => $('btn-export-all').click();
     $('auth-delete-confirm').onclick = () => run($('auth-delete-confirm'), async () => { await deleteAccount(); location.reload(); });
 
+    const started = startedHere();
     if (!hasStoredSession() && !hasCallback()) { emit(null); return; } // 익명: 네트워크 요청 0
     const callbackError = urlParams().get('error_description') || urlParams().get('error');
-    const fromCallback = hasCallback();
+    const params = urlParams();
+    if (hasCallback()) history.replaceState(null, '', location.pathname); // 토큰·코드가 주소에 남지 않게
+    if (params.has('access_token')) {
+      const who = tokenUser(params.get('access_token'));
+      urlTrusted = !!who && (started || who.id === storedUserId() || await askLink(who.email));
+      // 물어본 그 로그인 정보만 주소에 되돌려 라이브러리가 읽게 함 (같은 이름이 두 번 든 주소로 속이지 못하게)
+      if (urlTrusted) history.replaceState(null, '', location.pathname + '#' + new URLSearchParams([...new Set(params.keys())].filter(k => k).map(k => [k, params.get(k)])));
+      else if (!who) { open(); msg(t('authErrLink')); }
+      if (!urlTrusted && !hasStoredSession()) { emit(null); return; }
+    }
     await client().auth.initialize();
-    if (fromCallback) history.replaceState(null, '', location.pathname); // 토큰·코드가 주소에 남지 않게
+    if (urlTrusted) history.replaceState(null, '', location.pathname);
     if (callbackError) { open(); msg(t('authErrLink')); } // 만료된 메일 링크, 로그인 취소, 공급자 설정 안 됨 등
   }
 

@@ -2,6 +2,8 @@
 <html lang="ko" data-theme="system">
 <head>
 <meta charset="utf-8">
+<!-- 허용한 곳의 코드·연결만: 나쁜 코드가 섞여도 실행되거나 메모를 밖으로 보내지 못하게. 새 외부 서비스를 붙이면 여기도 추가 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' https: data: blob:; connect-src 'self' https://uavtifsubnhnqiysswph.supabase.co wss://uavtifsubnhnqiysswph.supabase.co https://fonts.googleapis.com https://fonts.gstatic.com; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>일잘러메모</title>
 <!-- PWA: 홈 화면에 설치 (앱 이름·아이콘·색) -->
@@ -13,7 +15,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="일잘러메모">
-<link rel="stylesheet" href="css/style.css?v=a89d569">
+<link rel="stylesheet" href="css/style.css?v=db54c86">
 </head>
 <body>
 <header class="topbar" id="topbar">
@@ -259,6 +261,12 @@
     <button type="button" id="auth-consent-go" class="primary auth-wide" data-i18n="consentGo"></button>
     <button type="button" id="auth-consent-no" class="auth-wide"></button>
   </div>
+  <!-- 내가 시작하지 않은 로그인 링크 (메일 인증, 남이 보낸 링크) -->
+  <div id="auth-link" class="auth-view" hidden>
+    <p id="auth-link-info"></p>
+    <button type="button" id="auth-link-no" class="auth-wide" data-i18n="cancel"></button>
+    <button type="button" id="auth-link-go" class="primary auth-wide" data-i18n="authLinkGo"></button>
+  </div>
   <div id="auth-main" class="auth-view">
     <button type="button" class="auth-wide" data-provider="google" data-i18n="authGoogle"></button>
     <button type="button" class="auth-wide" data-provider="kakao" data-i18n="authKakao"></button>
@@ -302,26 +310,26 @@
 </div>
 <div id="toast" class="toast" role="status" aria-live="polite"><span id="toast-msg"></span><button id="toast-action" hidden></button></div>
 
-<script src="js/vendor/marked.min.js?v=a89d569"></script>
-<script src="js/vendor/purify.min.js?v=a89d569"></script>
-<script src="js/api.js?v=a89d569"></script>
-<script src="js/search.js?v=a89d569"></script>
-<script src="js/look.js?v=a89d569"></script>
-<script src="js/form.js?v=a89d569"></script>
-<script src="js/form-view.js?v=a89d569"></script>
-<script src="js/import.js?v=a89d569"></script>
-<script src="js/i18n.js?v=a89d569"></script>
-<script src="js/lock.js?v=a89d569"></script>
-<script src="js/vendor/supabase.js?v=a89d569"></script>
-<script src="js/config.js?v=a89d569"></script>
-<script src="js/auth.js?v=a89d569"></script>
-<script src="js/sync.js?v=a89d569"></script>
-<script src="js/templates.js?v=a89d569"></script>
-<script src="js/forms.js?v=a89d569"></script>
-<script src="js/folders.js?v=a89d569"></script>
-<script src="js/trash.js?v=a89d569"></script>
-<script src="js/pwa.js?v=a89d569"></script>
-<script src="js/home.js?v=a89d569"></script>
-<script src="js/memo.js?v=a89d569"></script>
+<script src="js/vendor/marked.min.js?v=db54c86"></script>
+<script src="js/vendor/purify.min.js?v=db54c86"></script>
+<script src="js/api.js?v=db54c86"></script>
+<script src="js/search.js?v=db54c86"></script>
+<script src="js/look.js?v=db54c86"></script>
+<script src="js/form.js?v=db54c86"></script>
+<script src="js/form-view.js?v=db54c86"></script>
+<script src="js/import.js?v=db54c86"></script>
+<script src="js/i18n.js?v=db54c86"></script>
+<script src="js/lock.js?v=db54c86"></script>
+<script src="js/vendor/supabase.js?v=db54c86"></script>
+<script src="js/config.js?v=db54c86"></script>
+<script src="js/auth.js?v=db54c86"></script>
+<script src="js/sync.js?v=db54c86"></script>
+<script src="js/templates.js?v=db54c86"></script>
+<script src="js/forms.js?v=db54c86"></script>
+<script src="js/folders.js?v=db54c86"></script>
+<script src="js/trash.js?v=db54c86"></script>
+<script src="js/pwa.js?v=db54c86"></script>
+<script src="js/home.js?v=db54c86"></script>
+<script src="js/memo.js?v=db54c86"></script>
 </body>
 </html>
