@@ -151,7 +151,7 @@ const Templates = (() => {
 
   // 예시 템플릿 13개 (언어 파일의 이름·본문 키, 고정 id …01~13. 앱 templates.dart와 같은 id·문구)
   // + 사용 방법 안내 메모 (…101, 앱과 버튼이 달라 글도 다름). 앱을 열 때마다 없던 것은 넣고, 안 고친 것은 새 버전으로
-  // 01~05의 본문은 바꾸지 않음 → 그 양식으로 쓴 예전 메모가 앱에서 칸으로 안 열림
+  // 01~04의 본문은 바꾸지 않음 → 그 양식으로 쓴 예전 메모가 앱에서 칸으로 안 열림
   function seedExamples() {
     const examples = [['tplExampleName', 'template'], ['tplMeetingName', 'tplMeeting'], ['tplCheckName', 'tplCheck'],
       ['tplDailyName', 'tplDaily'], ['tplGuideName', 'tplGuide'], ['tplTodoName', 'tplTodo'], ['tplMorningName', 'tplMorning'],
