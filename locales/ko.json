@@ -260,5 +260,10 @@
   "sortCreated": "만든 날짜순",
   "formNone": "{n}칸만 채우면 끝",
   "formSome": "{n}칸 중 {m}칸 채웠어요",
+  "formTitle": "제목",
+  "formHint": "여기에 적어요",
+  "formAll": "빠짐없이 채웠어요",
+  "formNext": "다음 빈칸",
+  "formDone": "다 썼어요",
   "emptyFolderPhone": "이 폴더는 비어 있어요. 메모를 오른쪽으로 밀고 [이동]을 누르면 넣을 수 있어요."
 }

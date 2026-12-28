@@ -260,5 +260,10 @@
   "sortCreated": "By date created",
   "formNone": "{n} to fill in",
   "formSome": "{m} of {n} filled in",
+  "formTitle": "Title",
+  "formHint": "Write here",
+  "formAll": "Everything is filled in",
+  "formNext": "Next blank",
+  "formDone": "All done",
   "emptyFolderPhone": "This folder is empty. Swipe a memo right and tap Move to put it here."
 }

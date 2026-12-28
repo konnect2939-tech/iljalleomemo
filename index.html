@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="일잘러메모">
-<link rel="stylesheet" href="css/style.css?v=dc85328">
+<link rel="stylesheet" href="css/style.css?v=df12bef">
 </head>
 <body>
 <header class="topbar" id="topbar">
@@ -84,6 +84,7 @@
     </div>
     <div id="memo-pane" class="memo-pane" hidden>
       <div class="editor-head">
+        <button id="form-back" class="icon form-only" data-i18n-title="back"></button>
         <div id="toolbar" class="toolbar" role="toolbar">
           <!-- 글꼴 도구: 보이는 모양(크기·폰트) + 밑줄·취소선·형광펜 -->
           <details class="menu tool-menu" id="tool-font">
@@ -143,11 +144,24 @@
       </div>
       <textarea id="content" spellcheck="false" data-i18n-ph="contentPlaceholder" data-i18n-title="contentPlaceholder"></textarea>
       <article id="preview" class="preview" hidden></article>
+      <!-- 폰: 양식 메모를 칸으로 쓰기 (form-view.js) -->
+      <div class="form-top form-only">
+        <input id="form-title" autocomplete="off" enterkeyhint="next" data-i18n-ph="formTitle" data-i18n-title="formTitle">
+        <div id="form-bars" class="form-bars" aria-hidden="true"></div>
+        <p id="form-count" aria-live="polite"></p>
+      </div>
+      <div id="form-cells" class="form-cells form-only"></div>
       <div id="related" class="related" hidden>
         <div id="similar-box" hidden><span class="related-label" data-i18n="similar"></span><span id="similar-list"></span></div>
         <div id="backlink-box" hidden><span class="related-label" data-i18n="backlinks"></span><span id="backlink-list"></span></div>
       </div>
       <footer class="meta"><span id="meta-folder"></span><span id="meta-tags"></span><span id="meta-time"></span><span id="save-state"></span></footer>
+      <div class="form-bar form-only">
+        <div id="form-tools" class="form-pill">
+          <button id="form-other" class="icon" data-i18n-title="tplButtonHint"></button>
+          <button id="form-next"></button>
+        </div>
+      </div>
     </div>
   </section>
 </main>
@@ -244,24 +258,25 @@
 </div>
 <div id="toast" class="toast" role="status" aria-live="polite"><span id="toast-msg"></span><button id="toast-action" hidden></button></div>
 
-<script src="js/vendor/marked.min.js?v=dc85328"></script>
-<script src="js/vendor/purify.min.js?v=dc85328"></script>
-<script src="js/api.js?v=dc85328"></script>
-<script src="js/search.js?v=dc85328"></script>
-<script src="js/look.js?v=dc85328"></script>
-<script src="js/form.js?v=dc85328"></script>
-<script src="js/import.js?v=dc85328"></script>
-<script src="js/i18n.js?v=dc85328"></script>
-<script src="js/lock.js?v=dc85328"></script>
-<script src="js/vendor/supabase.js?v=dc85328"></script>
-<script src="js/config.js?v=dc85328"></script>
-<script src="js/auth.js?v=dc85328"></script>
-<script src="js/sync.js?v=dc85328"></script>
-<script src="js/templates.js?v=dc85328"></script>
-<script src="js/folders.js?v=dc85328"></script>
-<script src="js/trash.js?v=dc85328"></script>
-<script src="js/pwa.js?v=dc85328"></script>
-<script src="js/home.js?v=dc85328"></script>
-<script src="js/memo.js?v=dc85328"></script>
+<script src="js/vendor/marked.min.js?v=df12bef"></script>
+<script src="js/vendor/purify.min.js?v=df12bef"></script>
+<script src="js/api.js?v=df12bef"></script>
+<script src="js/search.js?v=df12bef"></script>
+<script src="js/look.js?v=df12bef"></script>
+<script src="js/form.js?v=df12bef"></script>
+<script src="js/form-view.js?v=df12bef"></script>
+<script src="js/import.js?v=df12bef"></script>
+<script src="js/i18n.js?v=df12bef"></script>
+<script src="js/lock.js?v=df12bef"></script>
+<script src="js/vendor/supabase.js?v=df12bef"></script>
+<script src="js/config.js?v=df12bef"></script>
+<script src="js/auth.js?v=df12bef"></script>
+<script src="js/sync.js?v=df12bef"></script>
+<script src="js/templates.js?v=df12bef"></script>
+<script src="js/folders.js?v=df12bef"></script>
+<script src="js/trash.js?v=df12bef"></script>
+<script src="js/pwa.js?v=df12bef"></script>
+<script src="js/home.js?v=df12bef"></script>
+<script src="js/memo.js?v=df12bef"></script>
 </body>
 </html>

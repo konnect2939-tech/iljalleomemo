@@ -32,7 +32,7 @@
   const saveUi = () => localStorage.setItem(UI_KEY, JSON.stringify(ui));
   const current = () => (ui.currentId && Api.get(ui.currentId)) || null;
   const filters = { query: '', tag: null, from: '', to: '', source: '', folder: null };
-  let saveTimer = null, dirty = false, toastTimer = null;
+  let saveTimer = null, dirty = false, toastTimer = null, mode = ui.mode; // mode = 지금 화면. 칸으로 쓰는 메모는 늘 편집부터라 ui.mode와 다를 수 있음
 
   DOMPurify.addHook('afterSanitizeAttributes', n => {
     if (n.tagName === 'A' && !n.getAttribute('href')?.startsWith('#memo:')) { n.target = '_blank'; n.rel = 'noopener noreferrer'; }
@@ -78,7 +78,7 @@
     tintBar();
   }
   // 폰 상단 상태 표시줄 색 = 지금 보이는 윗줄 색 (홈과 편집 화면, 라이트/다크가 다름)
-  const tintBar = () => { document.querySelector('meta[name="theme-color"]').content = getComputedStyle($('topbar')).backgroundColor; };
+  const tintBar = () => { document.querySelector('meta[name="theme-color"]').content = getComputedStyle($(FormView.doc ? 'memo-pane' : 'topbar')).backgroundColor; };
   function showEditor(on) { document.body.classList.toggle('show-editor', on); tintBar(); }
 
   // ---------- 렌더링 ----------
@@ -255,9 +255,16 @@
   }
 
   // ---------- 고정 · 잠금 · 폴더 이동 (스와이프와 ⋯ 메뉴가 같이 씀) ----------
+  // 열어 둔 메모면 먼저 저장. 아무것도 안 적은 양식 메모도 이제 남으므로 양식 이름을 제목으로
+  function settle(id) {
+    if (id !== ui.currentId) return;
+    const md = FormView.doc?.titledMd;
+    if (md != null && md !== $('content').value) { $('content').value = md; dirty = true; }
+    flushSave();
+  }
   function togglePin(id) {
     const m = Api.get(id); if (!m) return;
-    if (id === ui.currentId) flushSave();
+    settle(id);
     Api.update(id, { pinned: !m.pinned });
     toast(m.pinned ? t('pinnedOn') : t('pinnedOff'));
     renderMeta(); renderList();
@@ -265,7 +272,7 @@
   // 잠금: 처음 잠글 때 잠금 방법이 없으면 설정부터. 목록에서 잠긴 메모를 풀 때는 본인 확인 먼저
   async function lockToggle(id) {
     let m = Api.get(id); if (!m) return;
-    if (id === ui.currentId) flushSave();
+    settle(id);
     if (m.locked) {
       if (isHidden(m) && !(await Lock.requestUnlock())) return;
       Api.update(id, { locked: false });
@@ -279,7 +286,7 @@
   }
   async function moveToFolder(id) {
     const m = Api.get(id); if (!m) return;
-    if (id === ui.currentId) flushSave();
+    settle(id);
     const to = await Folders.pick(m.folder_id);
     if (to === undefined || to === (m.folder_id ?? null)) return;
     Api.update(id, { folder_id: to });
@@ -293,10 +300,11 @@
     $('no-memo').hidden = !!m;
     $('locked-pane').hidden = !hidden;
     $('memo-pane').hidden = !m || hidden;
+    if (!m || hidden) hideForm();
     if (!m) { showEditor(false); return; }
     if (hidden) return;
     $('content').value = m.content;
-    setMode(ui.mode, false);
+    setMode(openDoc() ? 'edit' : ui.mode, false);
     renderMeta();
   }
 
@@ -333,16 +341,36 @@
     $('related').hidden = !shown;
   }
 
-  function setMode(mode, focus = true) {
-    ui.mode = mode;
-    saveUi();
-    const edit = mode === 'edit';
-    $('content').hidden = !edit;
+  // 폰에서 지금 글을 양식의 칸으로 볼 수 있으면 그 칸들, 아니면 null (지운 양식으로 쓴 메모도 칸으로)
+  const formOf = m => (narrow.matches && m?.template_id && Api.all('templates').find(x => x.id === m.template_id)) || null;
+  function openDoc() {
+    const tpl = formOf(current());
+    return tpl && Form.open(tpl.content, $('content').value, tpl.name);
+  }
+  function hideForm() {
+    FormView.hide();
+    document.querySelector('.editor-head').prepend($('form-back'), $('toolbar'));
+    document.body.classList.remove('form-open');
+    tintBar();
+  }
+
+  function setMode(next, focus = true) {
+    mode = next;
+    const edit = mode === 'edit', doc = openDoc();
+    if (!doc) { ui.mode = mode; saveUi(); }
+    if (doc && edit) {
+      const m = current();
+      FormView.show(doc, Look.ofMemo(m, formOf(m)), md => { $('content').value = md; scheduleSave(); });
+      $('form-tools').prepend($('toolbar')); // 글꼴·서식 도구는 아래 줄로
+      document.body.classList.add('form-open');
+      tintBar();
+    } else hideForm();
+    $('content').hidden = !edit || !!doc;
     $('toolbar').hidden = !edit;
     $('preview').hidden = edit;
     $('btn-mode').textContent = edit ? t('view') : t('edit');
     if (!edit) renderPreview();
-    else if (focus) $('content').focus();
+    else if (focus && !doc) $('content').focus();
   }
 
   function renderPreview() {
@@ -446,7 +474,8 @@
   const deleteMemo = () => { if (current()) removeMemo(ui.currentId); };
 
   function applyFormat(kind) {
-    const ta = $('content');
+    const ta = FormView.doc ? FormView.target : $('content');
+    if (!ta) return; // 체크 칸만 있는 양식
     const s = ta.selectionStart, e = ta.selectionEnd, sel = ta.value.slice(s, e);
     const wrap = (a, b, ph) => {
       const inner = sel || ph;
@@ -486,7 +515,7 @@
       memoLink: () => wrap('[[', ']]', t('fmtMemoLinkPh')),
     })[kind]();
     ta.focus();
-    scheduleSave();
+    ta.dispatchEvent(new Event('input')); // 저장 (양식의 칸이면 그 칸에도)
   }
 
   // 템플릿 적용: 지금 메모가 비어 있으면 채우고, 아니면 새 메모로
@@ -588,7 +617,9 @@
     };
     $('btn-tpl').onclick = () => Templates.open(useTemplate);
 
-    $('btn-mode').onclick = () => { flushSave(); setMode(ui.mode === 'edit' ? 'view' : 'edit'); };
+    $('btn-mode').onclick = () => { flushSave(); setMode(mode === 'edit' ? 'view' : 'edit'); };
+    FormView.init({ onDone: goBack, onOther: () => Templates.open(useTemplate) });
+    narrow.addEventListener('change', () => { flushSave(); if (current()) renderEditor(); }); // 칸 화면은 폰에서만
     $('btn-pin').onclick = () => { if (current()) togglePin(ui.currentId); };
     $('btn-move').onclick = () => { if (current()) moveToFolder(ui.currentId); };
     // 밀어서 열린 버튼 줄은 다른 곳을 누르면 닫힘
@@ -709,7 +740,7 @@
       if (narrow.matches && ((mod && e.code === 'KeyK') || (e.key === '/' && !typing))) { e.preventDefault(); if (!document.body.classList.contains('show-editor')) Home.setSearching(true); }
       else if (e.altKey && e.code === 'KeyN') { e.preventDefault(); newMemo(); }
       else if ((mod && e.code === 'KeyK') || (e.key === '/' && !typing)) { e.preventDefault(); $('search').focus(); $('search').select(); }
-      else if (mod && e.code === 'KeyE' && current() && !isHidden(current())) { e.preventDefault(); flushSave(); setMode(ui.mode === 'edit' ? 'view' : 'edit'); }
+      else if (mod && e.code === 'KeyE' && current() && !isHidden(current())) { e.preventDefault(); flushSave(); setMode(mode === 'edit' ? 'view' : 'edit'); }
       else if (e.key === 'Escape' && !document.querySelector('dialog[open]')) { // 대화상자 닫기용 Esc는 대화상자만 닫음
         if (document.activeElement === $('search') && $('search').value) { $('search').value = ''; filters.query = ''; renderList(); }
         else if (Home.searching) Home.setSearching(false);
@@ -730,7 +761,10 @@
 
     // 다른 탭에서 변경 → 반영 (입력 중인 칸은 덮어쓰지 않음)
     Api.onChange(() => {
-      if (current() && document.activeElement === $('content')) renderMeta(); else renderEditor();
+      const m = current();
+      // 칸 화면은 글이 같거나 곧 저장될 글이 있으면 그대로 둠 (다시 그리면 커서와 한글 조합이 끊김)
+      const keep = FormView.doc ? dirty || m?.content.replace(/\r\n?/g, '\n') === $('content').value : document.activeElement === $('content');
+      if (m && keep) renderMeta(); else renderEditor();
       renderList(); renderTags();
     });
   }
