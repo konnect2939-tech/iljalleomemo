@@ -151,5 +151,52 @@ const Form = (() => {
     return (texts.find(f => f.cell.own) ?? texts[0])?.raw ?? '';
   }
 
-  return { cells, open, parse, preview };
+  // ---------- 양식 만들기 (앱 form.dart의 addCell · markOwn · EnterAfterName과 같은 규칙) ----------
+  const MARK = { item: ['- ', ': '], check: ['- [ ] ', ''], text: ['## ', ':'] };
+  // 칸 하나 넣기: 커서 줄 바로 아래, 빈 줄이면 그 줄에. 있던 글은 그대로. [start, end] = 골라 둘 이름
+  function addCell(md, cursor, kind, name) {
+    const lines = md.split('\n'), text = kind === 'text', empty = i => !lines[i].trim(), head = i => SECTION.test(lines[i].trimEnd());
+    const cur = md.slice(0, cursor).split('\n').length - 1;
+    let from = empty(cur) ? cur : cur + 1, to = cur + 1;
+    if (text) {
+      // 묶음 제목 바로 아래에 내용이 오면 제목이 묶음을 잃음 → 제목 위에
+      let up = from - 1, down = to;
+      while (up >= 0 && empty(up)) up--;
+      while (down < lines.length && empty(down)) down++;
+      if (up >= 0 && down < lines.length && head(up) && !isOwn(lines[up].trimEnd()) && !head(down)) from = to = up;
+    }
+    const [mark, end] = MARK[kind];
+    // `##`의 위아래에는 빈 줄
+    const gap = to >= lines.length ? text : !empty(to) && (text || head(to));
+    const before = [...lines.slice(0, from), ...(text && from > 0 && !empty(from - 1) ? [''] : [])].map(s => s + '\n').join('');
+    const after = [...(gap ? [''] : []), ...lines.slice(to)].map(s => '\n' + s).join('');
+    const start = before.length + mark.length;
+    return { text: before + mark + name + end + after, start, end: start + name.length };
+  }
+
+  // 예전 양식의 내용 칸(`## 이름`)에 `:`를 붙임 → 아래에 칸을 넣어도 안 사라짐 (고치기 화면을 열 때)
+  function markOwn(md) {
+    if (!cells(md).length) return md;
+    const lines = md.split('\n');
+    return lines.map((raw, i) => {
+      const line = raw.trimEnd();
+      if (!SECTION.test(line) || isOwn(line)) return raw;
+      const next = lines.slice(i + 1).map(s => s.trimEnd()).find(s => !BLANK.test(s));
+      return next == null || SECTION.test(next) ? line + ':' + raw.slice(line.length) : raw;
+    }).join('\n');
+  }
+
+  // 이름을 적다가 엔터 = `:`는 그 줄에 두고 다음 줄로. 이름이 골라진 채 엔터를 쳐도 이름은 안 지움. null = 보통 엔터
+  function enterAfterName(md, start, end) {
+    const from = md.lastIndexOf('\n', start - 1) + 1, nl = md.indexOf('\n', end), stop = nl < 0 ? md.length : nl;
+    const a = md.slice(from, start), b = md.slice(end, stop);
+    const picked = /^(?:- \[[ xX]\] |- |##+ )$/.test(a) ? md.slice(start, end) : '', line = a + picked + b;
+    const keep = !line.includes('\n') && ((picked && !b.trim()) || (/^(?:- |##+ )/.test(a) && b.includes(':') && /^(?:- (?!\[[ xX]\] )|##+ )[^:]*:\s*$/.test(line)));
+    return keep ? { text: md.slice(0, start - a.length) + line + '\n' + md.slice(stop), at: start - a.length + line.length + 1 } : null;
+  }
+
+  // "점검 정보, 점검 항목": 구역 이름, 구역이 없으면 칸 이름
+  const summary = list => [...new Set(list.map(c => c.section ?? c.label))].join(', ');
+
+  return { cells, open, parse, preview, addCell, markOwn, enterAfterName, summary };
 })();

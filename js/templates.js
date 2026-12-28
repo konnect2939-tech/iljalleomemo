@@ -167,8 +167,9 @@ const Templates = (() => {
     } catch { /* 저장 공간 부족이면 예시 없이 */ }
   }
 
-  // cb(템플릿): 고른 템플릿으로 메모를 시작
-  function open(cb) {
+  // cb(템플릿): 고른 템플릿으로 메모를 시작. 폰은 색종이를 펼친 화면(forms.js), 거기서 [빈 종이]를 고르면 onBlank
+  function open(cb, onBlank) {
+    if (matchMedia('(max-width: 720px)').matches) return Forms.open(cb, onBlank);
     onPick = cb;
     if (!watching) {
       watching = true;
@@ -179,5 +180,5 @@ const Templates = (() => {
     if (!$('tpl-dialog').open) $('tpl-dialog').showModal();
   }
 
-  return { open, seedExamples, cursorPos, receive, encodeShare, decodeShare };
+  return { open, share, seedExamples, cursorPos, receive, encodeShare, decodeShare };
 })();

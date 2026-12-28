@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="일잘러메모">
-<link rel="stylesheet" href="css/style.css?v=df12bef">
+<link rel="stylesheet" href="css/style.css?v=1176517">
 </head>
 <body>
 <header class="topbar" id="topbar">
@@ -128,6 +128,7 @@
           </details>
         </div>
         <div class="editor-actions">
+          <button id="form-look" class="form-only" data-i18n-title="lookChange"></button>
           <button id="btn-mode"></button>
           <!-- 더보기: 가끔 쓰는 기능 (고정 · 잠금 · 내려받기 · 삭제) -->
           <details class="menu tool-menu" id="tool-more">
@@ -176,6 +177,49 @@
   <form method="dialog" class="lock-close"><button data-i18n-title="close">✕</button></form>
   <h2 id="tpl-title"></h2>
   <div id="tpl-body" class="tpl-body"></div>
+</dialog>
+
+<!-- 폰: 양식 펼치기 · 관리 (forms.js) -->
+<dialog id="forms" class="forms" aria-labelledby="forms-title">
+  <div class="forms-head">
+    <h2 id="forms-title"></h2>
+    <button type="button" id="forms-manage" class="pill"></button>
+    <form method="dialog"><button id="forms-close" class="icon" data-i18n-title="close"></button></form>
+  </div>
+  <div id="forms-scroll" class="forms-scroll"><ul id="forms-list" class="forms-list"></ul></div>
+  <div class="forms-front">
+    <button type="button" id="forms-blank"><b data-i18n="formsBlank"></b><small data-i18n="formsBlankSub"></small></button>
+    <button type="button" id="forms-new" class="pill dark" data-i18n="formsNew"></button>
+  </div>
+</dialog>
+<!-- 폰: 양식 만들기 · 고치기 (forms.js) -->
+<dialog id="form-edit" class="form-edit" data-i18n-title="formFields">
+  <div class="fe-head">
+    <button type="button" id="fe-back" class="icon" data-i18n-title="cancel"></button>
+    <button type="button" id="fe-share" data-i18n="tplShare"></button>
+    <button type="button" id="fe-save" data-i18n="tplSave"></button>
+  </div>
+  <div class="fe-top">
+    <input id="fe-name" autocomplete="off" maxlength="60" data-i18n-ph="formName" data-i18n-title="formName">
+    <button type="button" id="fe-look" data-i18n-title="lookChange"></button>
+  </div>
+  <div class="fe-paper">
+    <div id="fe-order" class="fe-row"><span id="fe-pos" aria-live="polite"></span><button type="button" id="fe-up" class="pill" data-i18n="moveUp"></button><button type="button" id="fe-down" class="pill" data-i18n="moveDown"></button></div>
+    <div class="fe-row"><label for="fe-content" data-i18n="formFields"></label><span id="fe-count"></span></div>
+    <p id="fe-msg" class="tpl-msg" aria-live="polite"></p>
+    <div class="fe-grow"><textarea id="fe-content" spellcheck="false" data-i18n-ph="formContentPh"></textarea><div id="fe-mirror" aria-hidden="true"></div></div>
+  </div>
+  <div id="fe-bar" class="fe-bar"><div>
+    <button type="button" data-kind="item"></button>
+    <button type="button" data-kind="check"></button>
+    <button type="button" data-kind="text"></button>
+  </div></div>
+</dialog>
+<!-- 폰: 아래에서 올라오는 판 (아이콘과 색 · 양식 지우기 · 양식 공유) -->
+<dialog id="panel" class="lock-dialog panel" aria-labelledby="panel-title">
+  <form method="dialog" class="lock-close"><button data-i18n-title="close">✕</button></form>
+  <h2 id="panel-title"></h2>
+  <div id="panel-body" class="tpl-body"></div>
 </dialog>
 
 <dialog id="folder-dialog" class="lock-dialog tpl-dialog" aria-labelledby="folder-title">
@@ -258,25 +302,26 @@
 </div>
 <div id="toast" class="toast" role="status" aria-live="polite"><span id="toast-msg"></span><button id="toast-action" hidden></button></div>
 
-<script src="js/vendor/marked.min.js?v=df12bef"></script>
-<script src="js/vendor/purify.min.js?v=df12bef"></script>
-<script src="js/api.js?v=df12bef"></script>
-<script src="js/search.js?v=df12bef"></script>
-<script src="js/look.js?v=df12bef"></script>
-<script src="js/form.js?v=df12bef"></script>
-<script src="js/form-view.js?v=df12bef"></script>
-<script src="js/import.js?v=df12bef"></script>
-<script src="js/i18n.js?v=df12bef"></script>
-<script src="js/lock.js?v=df12bef"></script>
-<script src="js/vendor/supabase.js?v=df12bef"></script>
-<script src="js/config.js?v=df12bef"></script>
-<script src="js/auth.js?v=df12bef"></script>
-<script src="js/sync.js?v=df12bef"></script>
-<script src="js/templates.js?v=df12bef"></script>
-<script src="js/folders.js?v=df12bef"></script>
-<script src="js/trash.js?v=df12bef"></script>
-<script src="js/pwa.js?v=df12bef"></script>
-<script src="js/home.js?v=df12bef"></script>
-<script src="js/memo.js?v=df12bef"></script>
+<script src="js/vendor/marked.min.js?v=1176517"></script>
+<script src="js/vendor/purify.min.js?v=1176517"></script>
+<script src="js/api.js?v=1176517"></script>
+<script src="js/search.js?v=1176517"></script>
+<script src="js/look.js?v=1176517"></script>
+<script src="js/form.js?v=1176517"></script>
+<script src="js/form-view.js?v=1176517"></script>
+<script src="js/import.js?v=1176517"></script>
+<script src="js/i18n.js?v=1176517"></script>
+<script src="js/lock.js?v=1176517"></script>
+<script src="js/vendor/supabase.js?v=1176517"></script>
+<script src="js/config.js?v=1176517"></script>
+<script src="js/auth.js?v=1176517"></script>
+<script src="js/sync.js?v=1176517"></script>
+<script src="js/templates.js?v=1176517"></script>
+<script src="js/forms.js?v=1176517"></script>
+<script src="js/folders.js?v=1176517"></script>
+<script src="js/trash.js?v=1176517"></script>
+<script src="js/pwa.js?v=1176517"></script>
+<script src="js/home.js?v=1176517"></script>
+<script src="js/memo.js?v=1176517"></script>
 </body>
 </html>

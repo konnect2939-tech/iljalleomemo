@@ -56,13 +56,18 @@ const FormView = (() => {
     to ? to.focus() : from.blur();
   }
 
+  function paint(look) {
+    const pane = Look.paint($('memo-pane'), look);
+    pane.style.setProperty('--look', pane.style.background);
+    pane.style.setProperty('--on', pane.style.color);
+    $('form-look').replaceChildren(Look.glyph(look.icon, 26));
+  }
   // look = { color, icon }, onChange(md) = 고칠 때마다
   function show(d, look, onChange) {
     doc = d;
     last = null;
-    const pane = Look.paint($('memo-pane'), look);
-    pane.style.setProperty('--look', pane.style.background);
-    pane.style.setProperty('--on', pane.style.color);
+    paint(look);
+    const pane = $('memo-pane');
     const changed = () => { refresh(); onChange(doc.md); };
     rows = doc.fields.map(f => (f.cell.check ? checkCell : textCell)(f, changed));
     $('form-title').value = doc.title;
@@ -89,13 +94,14 @@ const FormView = (() => {
     pane.scrollBy({ top: top - pane.clientHeight * 0.3, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }
 
-  // onDone = [다 썼어요], onOther = 다른 양식으로 쓰기
-  function init({ onDone, onOther }) {
+  // onDone = [다 썼어요], onOther = 다른 양식으로 쓰기, onLook = 아이콘과 색 바꾸기
+  function init({ onDone, onOther, onLook }) {
     done = onDone;
     $('form-back').append(Look.icon('down'));
     $('form-other').append(Look.icon('forms', 24));
     $('form-back').onclick = onDone;
     $('form-other').onclick = onOther;
+    $('form-look').onclick = onLook;
     $('form-next').onclick = next;
     $('form-title').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); nextText(e.target); } };
     // 폰 브라우저는 키보드가 떠도 화면 높이가 그대로 → 가려진 만큼(--kb) 아래 줄을 올림. 두 손가락으로 키운 화면은 빼고
@@ -109,7 +115,7 @@ const FormView = (() => {
   }
 
   return {
-    init, show, hide,
+    init, show, hide, paint,
     get doc() { return doc; },
     // 글자 꾸미기를 넣을 칸: 마지막으로 쓴 칸, 없으면 첫 글 칸
     get target() { return last ?? rows.find(r => !r.field.cell.check)?.input; },

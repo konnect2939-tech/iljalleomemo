@@ -128,11 +128,13 @@ const Home = (() => {
   }
 
   // ---------- 아래에 겹친 양식 종이 (맨 앞 흰 종이 = 양식 없이 쓰기). 첫 양식이 맨 위 ----------
-  function renderSheets() {
+  // 홈에 보이는 양식 수. 낮은 화면이나 큰 글자에서는 목록이 화면 절반은 남게 줄임
+  function homeForms() {
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-    // 낮은 화면이나 큰 글자에서는 목록이 화면 절반은 남게 줄임
-    const n = Math.max(0, Math.min(HOME_FORMS, Math.floor((innerHeight / 2 - 5.5 * rem) / (3 * rem))));
-    const list = Api.listTemplates().slice(0, n);
+    return Math.max(0, Math.min(HOME_FORMS, Math.floor((innerHeight / 2 - 5.5 * rem) / (3 * rem))));
+  }
+  function renderSheets() {
+    const list = Api.listTemplates().slice(0, homeForms());
     const front = el('div', 'sheet sheet-front',
       button('sheet-write', () => d.newMemo(), '', el('span', 'h-clip', t('homeHint'))),
       button('sheet-all', () => d.openForms(), t('formsAll'), Look.icon('up')));
@@ -178,7 +180,7 @@ const Home = (() => {
       ...Api.listFolders().map(f => el('div', 'drawer-row',
         pick(button('drawer-folder', () => show(f.id), '', Look.folderIcon(f, 42, true), el('span', 'h-clip', f.name),
           el('span', 'drawer-count', all.filter(m => m.folder_id === f.id).length)), now === f.id),
-        button('drawer-more', async () => { await Folders.manage(f); d.renderList(); }, `${f.name} · ${t('folderManage')}`, Look.icon('more', 22)))),
+        button('drawer-more', async () => { await Folders.manage(f, d.renderList); d.renderList(); }, `${f.name} · ${t('folderManage')}`, Look.icon('more', 22)))),
       button('drawer-folder', async () => { const f = await Folders.create(); if (f) show(f.id); }, '',
         el('span', 'drawer-plus', Look.icon('plus', 20)), el('span', 'h-clip', t('folderNew'))));
     const go = (icon, label, run) => button('drawer-pill', () => { $('drawer').close(); run(); }, '', Look.icon(icon, 22), el('span', 'h-clip', label));
@@ -232,6 +234,7 @@ const Home = (() => {
     $('btn-search-close').onclick = () => setSearching(false);
     document.addEventListener('click', e => { if (!$('sort').contains(e.target)) $('sort').open = false; });
     $('tpl-dialog').addEventListener('close', () => { if (d.narrow.matches) renderSheets(); }); // 양식을 만들거나 고쳤을 수 있음
+    $('forms').addEventListener('close', () => { if (d.narrow.matches) d.renderList(); });
     Api.onTemplatesChange(() => { if (d.narrow.matches) d.renderList(); });
     addEventListener('resize', () => { if (d.narrow.matches) renderSheets(); });
     d.narrow.addEventListener('change', () => { layout(); d.renderList(); });
@@ -239,5 +242,5 @@ const Home = (() => {
     layout();
   }
 
-  return { init, renderList, layout, setSearching, get searching() { return searching; }, dayLabel, when, byFolder, previewOf };
+  return { init, renderList, layout, setSearching, get searching() { return searching; }, dayLabel, when, byFolder, previewOf, homeForms };
 })();

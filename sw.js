@@ -1,7 +1,7 @@
 // 서비스 워커: 앱 파일만 저장해서 오프라인에서도 앱이 열리게 함 (메모 데이터는 localStorage, 여기서 안 다룸)
 // - 배포 스크립트가 VERSION을 커밋 번호로 바꿈 → 새 배포 = 새 캐시, 옛 캐시는 자동 삭제
 // - VERSION이 'dev'(로컬 개발)이면 항상 인터넷 먼저 → 고친 파일이 바로 보임
-const VERSION = 'df12bef';
+const VERSION = '1176517';
 const CACHE = `memo-${VERSION}`;
 const DEV = VERSION === 'dev';
 
@@ -11,7 +11,7 @@ const PRECACHE = [
   'css/style.css',
   'js/vendor/marked.min.js', 'js/vendor/purify.min.js', 'js/vendor/supabase.js',
   'js/api.js', 'js/search.js', 'js/look.js', 'js/form.js', 'js/form-view.js', 'js/home.js', 'js/import.js', 'js/i18n.js', 'js/lock.js', 'js/config.js', 'js/auth.js',
-  'js/sync.js', 'js/templates.js', 'js/folders.js', 'js/trash.js', 'js/memo.js', 'js/pwa.js',
+  'js/sync.js', 'js/templates.js', 'js/forms.js', 'js/folders.js', 'js/trash.js', 'js/memo.js', 'js/pwa.js',
   'locales/ko.json', 'locales/en.json',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-192.png', 'icons/icon-maskable-512.png',
   'icons/apple-touch-icon.png', 'icons/favicon-32.png',

@@ -537,6 +537,19 @@
     ta.setSelectionRange(p, p);
   }
 
+  // 메모의 아이콘과 색: 고르는 동안 바로 보임. 누른 쪽만 바꿈 → 나머지는 계속 양식을 따름
+  function pickLook() {
+    const id = ui.currentId, look = () => { const m = Api.get(id); return Look.ofMemo(m, formOf(m)); };
+    const set = patch => {
+      flushSave();
+      const bare = ui.bareTpl?.id === id && ui.bareTpl.at === Api.get(id).updated_at;
+      try { Api.update(id, patch); } catch { return toast(t('storageFull')); }
+      if (bare) { ui.bareTpl.at = Api.get(id).updated_at; saveUi(); } // 색만 고르고 아무것도 안 적은 새 메모는 여전히 안 남김
+      FormView.paint(look()); tintBar(); renderList();
+    };
+    Forms.pickLook(look, set, () => set({ color: null, icon: null }));
+  }
+
   // 목록에서 Enter → 다음 항목 자동, 빈 항목에서 Enter → 목록 끝
   function continueList(e) {
     if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
@@ -615,10 +628,12 @@
       tools.forEach(d => { d.open = false; });
       applyFormat(b.dataset.fmt);
     };
-    $('btn-tpl').onclick = () => Templates.open(useTemplate);
+    const openForms = () => Templates.open(useTemplate, () => newMemo());
+    $('btn-tpl').onclick = openForms;
 
     $('btn-mode').onclick = () => { flushSave(); setMode(mode === 'edit' ? 'view' : 'edit'); };
-    FormView.init({ onDone: goBack, onOther: () => Templates.open(useTemplate) });
+    FormView.init({ onDone: goBack, onOther: openForms, onLook: pickLook });
+    Forms.init(tintBar);
     narrow.addEventListener('change', () => { flushSave(); if (current()) renderEditor(); }); // 칸 화면은 폰에서만
     $('btn-pin').onclick = () => { if (current()) togglePin(ui.currentId); };
     $('btn-move').onclick = () => { if (current()) moveToFolder(ui.currentId); };
@@ -627,7 +642,7 @@
     Folders.init();
     Trash.init({ onChange: () => { renderList(); renderTags(); }, isHidden, toast });
     $('btn-trash').onclick = () => Trash.open();
-    Home.init({ ui, saveUi, filters, narrow, visible, isHidden, displayTitle, swipeRow, renderList, renderTags, newMemo: () => newMemo(), useTemplate, openForms: () => Templates.open(useTemplate) });
+    Home.init({ ui, saveUi, filters, narrow, visible, isHidden, displayTitle, swipeRow, renderList, renderTags, newMemo: () => newMemo(), useTemplate, openForms });
     Api.onFoldersChange(() => { renderList(); renderMeta(); });
     $('btn-delete').onclick = deleteMemo;
 

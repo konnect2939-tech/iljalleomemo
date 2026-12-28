@@ -24,6 +24,19 @@ const Api = (() => {
   // 순서: 정한 순서(position), 없으면 만든 순. 순서가 없는 예시는 id 순 (앱 db.dart _order와 같음)
   const order = x => x.position ?? Date.parse(x.created_at) + (isSeed(x.id) ? +x.id.slice(-3) : 0);
   const byOrder = (a, b) => order(a) - order(b) || a.created_at.localeCompare(b.created_at);
+  // 순서 바꾸기 (to = 옮긴 뒤의 자리): 앞뒤 것의 중간 값을 줌 → 옮긴 것 하나만 바뀌어 동기화가 덜 부딪힘 (앱 db.dart _move와 같음)
+  function move(all, id, to, update) {
+    const others = all.filter(x => x.id !== id);
+    if (!others.length) return;
+    to = Math.min(to, others.length);
+    const before = to > 0 ? order(others[to - 1]) : null, after = to < others.length ? order(others[to]) : null;
+    const position = before == null ? after - 1000 : after == null ? before + 1000 : (before + after) / 2;
+    if (position !== before && position !== after) return update(id, { position });
+    // 앞뒤 값이 같아 사이에 못 넣음 (드묾) → 전체에 새 번호
+    const first = order(all[0]);
+    others.splice(to, 0, { id });
+    others.forEach((x, i) => update(x.id, { position: first + i }));
+  }
   const keep = limit => x => !x.deleted_at || isSeed(x.id) || new Date(x.deleted_at).getTime() > limit;
   // 저장할 때마다 sync.js에 알림 (로그인 안 했으면 아무것도 안 함)
   const wrote = (table, rec) => api.onWrite && api.onWrite(table, { ...rec });
@@ -138,6 +151,7 @@ const Api = (() => {
       wrote('templates', x);
       return x;
     },
+    moveTemplate: (id, to) => move(api.listTemplates(), id, to, api.updateTemplate),
     removeTemplate(id) { const x = findTpl(id); if (x) { x.deleted_at = x.updated_at = now(); persistTpl(); wrote('templates', x); } },
     // 예시: 그 id가 한 번도 없었으면 넣음 (쓰던 사람도 받음). 지운 기록이 있으면 안 넣음.
     // 예전 버전에서 받은 같은 이름의 예시가 있으면(지운 것 포함) 겹치지 않게 지운 기록으로만 넣음
@@ -171,22 +185,23 @@ const Api = (() => {
     // ---------- 폴더 (선택 기능, 결정 0006) ----------
     listFolders: () => folders.filter(x => !x.deleted_at).sort(byOrder),
     getFolder: id => { const x = findFolder(id); return x && !x.deleted_at ? x : undefined; },
-    createFolder(name) {
+    createFolder(name, color = null) {
       const t = now();
-      const x = { id: newId(), name, created_at: t, updated_at: t, deleted_at: null };
+      const x = { id: newId(), name, color, created_at: t, updated_at: t, deleted_at: null };
       folders.push(x);
       persistFolders();
       wrote('folders', x);
       return x;
     },
-    renameFolder(id, name) {
+    updateFolder(id, patch) {
       const x = findFolder(id);
       if (!x) return null;
-      Object.assign(x, { name, updated_at: now() });
+      Object.assign(x, patch, { updated_at: now() });
       persistFolders();
       wrote('folders', x);
       return x;
     },
+    moveFolder: (id, to) => move(api.listFolders(), id, to, api.updateFolder),
     // 폴더만 지움: 안의 메모는 지우지 않고 "폴더 없음"으로 (전체에 그대로 남음)
     removeFolder(id) {
       const x = findFolder(id);
