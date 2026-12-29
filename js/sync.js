@@ -9,6 +9,8 @@ const Sync = (() => {
     folders: ['id', 'name', 'color', 'position', 'created_at', 'updated_at', 'deleted_at'],
   };
   const LOOK = ['color', 'icon', 'position']; // 2026-12-29에 받기 시작한 칸: 예전에 받은 글에는 없음(undefined) → 서버 값으로 채움
+  // 서버가 비워 두지 못하게 하는 칸: 옛 메모에 없으면 채움 → 하나라도 비면 함께 올리는 메모가 모두 거절됨
+  const FILL = { memos: { tags: [], pinned: false, locked: false, source: 'local' } };
   const TABLES = Object.keys(COLS);
   const PAGE = 1000;
 
@@ -27,7 +29,7 @@ const Sync = (() => {
   }
   const savePending = () => localStorage.setItem(PENDING_KEY, JSON.stringify(pending));
   const saveState = () => localStorage.setItem(STATE_KEY, JSON.stringify(state));
-  const pick = (table, rec) => Object.fromEntries(COLS[table].map(c => [c, rec[c] ?? null]));
+  const pick = (table, rec) => Object.fromEntries(COLS[table].map(c => [c, rec[c] ?? FILL[table]?.[c] ?? null]));
   // 올릴 목록에 넣을 때: 아직 못 받은 칸은 빼 둠 → 비운 값으로 앱에서 정한 색을 덮지 않게
   const draft = (table, rec) => Object.fromEntries(Object.entries(pick(table, rec)).filter(([c]) => !LOOK.includes(c) || rec[c] !== undefined));
   const time = s => (s ? new Date(s).getTime() : 0);
