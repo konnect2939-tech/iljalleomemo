@@ -25,7 +25,7 @@ const Look = (() => {
   };
   // 조작 아이콘 (26 기준, 선)
   const ICONS = {
-    down: 'M5 9l8 8 8-8', x: 'M6 6l14 14M20 6L6 20', menu: 'M4 8h18M4 13h18M4 18h11', sort: 'M4 7h18M4 13h12M4 19h6',
+    down: 'M5 9l8 8 8-8', x: 'M6 6l14 14M20 6L6 20', menu: 'M4 8h18M4 13h18M4 18h11', sort: 'M8 21V6M3.5 10.5L8 6l4.5 4.5M18 5v15M13.5 15.5L18 20l4.5-4.5',
     search: 'M18 18l5 5M11.5 5a6.5 6.5 0 1 1 0 13a6.5 6.5 0 1 1 0-13', up: 'M7 9l6-6 6 6M4 15h18M4 21h18',
     trash: 'M5 8h16M10 8V5h6v3M7 8l1 13h10l1-13', lock: 'M6 12h14v10H6zM9 12V8a4 4 0 0 1 8 0v4',
     folder: 'M3 7h7l2 3h11v11H3z', forms: 'M8 4h14v14M4 9h13v13H4z', user: 'M13 4a4.5 4.5 0 1 1 0 9a4.5 4.5 0 1 1 0-9M4 22c1-4 5-6 9-6s8 2 9 6',

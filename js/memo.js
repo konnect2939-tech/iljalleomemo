@@ -28,7 +28,7 @@
   }
 
   const readJson = key => { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch { return {}; } };
-  const ui = { currentId: null, mode: 'edit', lang: null, sort: 'updated', closedFolders: [], theme: 'system', fontScale: 1, fontFamily: 'system', ...readJson(UI_KEY) };
+  const ui = { currentId: null, mode: 'edit', lang: null, sort: 'updated', closedFolders: [], formsClosed: false, theme: 'system', fontScale: 1, fontFamily: 'system', ...readJson(UI_KEY) };
   const saveUi = () => localStorage.setItem(UI_KEY, JSON.stringify(ui));
   const current = () => (ui.currentId && Api.get(ui.currentId)) || null;
   const filters = { query: '', tag: null, from: '', to: '', source: '', folder: null };
@@ -694,7 +694,8 @@
     Folders.init();
     Trash.init({ onChange: () => { renderList(); renderTags(); }, isHidden, toast });
     $('btn-trash').onclick = () => Trash.open();
-    Home.init({ ui, saveUi, filters, narrow, visible, isHidden, displayTitle, swipeRow, renderList, renderTags, newMemo: () => newMemo(), useTemplate, openForms });
+    Home.init({ ui, saveUi, filters, narrow, visible, isHidden, displayTitle, swipeRow, renderList, renderTags, newMemo: () => newMemo(), useTemplate, goBack,
+      editForms: () => Forms.open(useTemplate, () => newMemo(), true) });
     Api.onFoldersChange(() => { renderList(); renderMeta(); });
     $('btn-delete').onclick = deleteMemo;
 

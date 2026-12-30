@@ -510,7 +510,15 @@ button.danger { color: var(--danger); }
   .sheet-write { flex: 1; align-self: stretch; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 0 0 0 1.5rem; border-radius: 28px 0 0 0; background: transparent; color: var(--h-sub); font-size: 1.0625rem; font-weight: 500; }
   .sheet-write:hover { background: transparent; }
   .sheet-write::before { content: ""; flex: none; width: 3px; height: 26px; border-radius: 2px; background: var(--h-caret); }
-  .sheet-all, .sheet-all:hover { flex: none; display: grid; place-items: center; width: 56px; height: 56px; padding: 0; border-radius: 50%; background: var(--h-ink); color: var(--h-bg); }
+  /* [양식 편집] [양식 접기·펼치기]: 동그라미 + 아래 이름 */
+  .sheet-acts { flex: none; display: flex; gap: 8px; margin-right: -4px; }
+  .sheet-act, .sheet-act:hover { display: grid; justify-items: center; gap: 4px; min-width: 64px; min-height: 48px; padding: 0; background: transparent; color: var(--h-sub); font-size: 0.75rem; line-height: 1rem; font-weight: 700; letter-spacing: -0.03em; white-space: nowrap; }
+  .short .sheet-act { min-width: 52px; }
+  .short .h-clip { white-space: normal; line-height: 1.2; text-align: left; }
+  .sheet-act i { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--h-field); color: var(--h-ink); }
+  .sheet-fold i { background: var(--h-ink); color: var(--h-bg); }
+  .folded .sheet-fold svg { transform: scaleY(-1); }
+  body.forms-closed :is(.sidebar, .toast, .install-hint) { --sheets-h: var(--front); } /* 접어 두면 목록 아래 여백도 흰 종이만큼 */
 
   /* 왼쪽 서랍 */
   .drawer {
@@ -669,6 +677,7 @@ button.danger { color: var(--danger); }
 .forms button, .form-edit button { letter-spacing: -0.03em; }
 .forms-head { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: flex-start; gap: 2px; padding: calc(0.875rem + env(safe-area-inset-top)) 0.75rem 1rem 1.5rem; }
 .forms-head h2 { flex: 1 1 9rem; min-height: 4.25rem; margin: 6px 0 0; font-size: 1.625rem; line-height: 2.125rem; font-weight: 800; letter-spacing: -0.04em; white-space: pre-line; text-wrap: balance; }
+.forms-head h2 small { display: block; font-size: 0.9375rem; line-height: 1.5rem; font-weight: 500; letter-spacing: 0; color: var(--h-sub); }
 .forms-head .icon { display: grid; place-items: center; width: 3rem; min-height: 3rem; padding: 0; background: transparent; }
 .forms-scroll { isolation: isolate; flex: 1; min-height: 0; overflow: hidden auto; margin-bottom: -28px; }
 .forms-list { position: relative; min-height: 100%; margin: 0; padding: 0; list-style: none; overflow: hidden; }

@@ -66,7 +66,7 @@ const Forms = (() => {
     if (!manage) return Look.paint(el('li', 'fs', button('fs-main', () => pick(() => onPick(x)), '', name, Look.glyph(look.icon, 64))), look);
     const grip = el('span', 'fs-grip', Look.icon('grip'));
     grip.setAttribute('aria-hidden', 'true'); // 화면 읽기에서는 고치기 화면의 [위로]·[아래로]로
-    const li = Look.paint(el('li', 'fs', button('fs-main', () => edit(x), '', el('span', 'fs-no'), name),
+    const li = Look.paint(el('li', 'fs', button('fs-main', () => pick(() => onPick(x)), '', el('span', 'fs-no'), name),
       button('fs-act', () => edit(x), `${x.name} · ${t('edit')}`, Look.icon('pen', 22)),
       button('fs-act', () => askDelete(x), `${x.name} · ${t('delete')}`, Look.icon('trash', 22)), grip), look);
     grip.onpointerdown = e => { if (!drag && e.isPrimary) startDrag(e, x, li); };
@@ -77,7 +77,7 @@ const Forms = (() => {
     list = Api.listTemplates();
     rows = new Map(list.map(x => [x.id, sheet(x)]));
     $('forms').classList.toggle('manage', manage);
-    $('forms-title').textContent = t(manage ? 'formsManageTitle' : 'tplPickTitle');
+    $('forms-title').replaceChildren(t(manage ? 'formsManageTitle' : 'tplPickTitle'), manage ? el('small', '', t('formsManageSub')) : '');
     $('forms-manage').textContent = t(manage ? 'formsDone' : 'formsManage');
     $('forms-manage').classList.toggle('dark', manage);
     const line = el('li', 'fs-line', el('span', '', t('formsHomeLine')));
@@ -226,11 +226,11 @@ const Forms = (() => {
     panel(t('tplShare'), text(t('tplShareNote')), msg, button('pill dark tall', () => Templates.share({ name, content }, msg), '', t('tplShare')));
   }
 
-  // pick(양식) = 고른 양식으로 쓰기, blank() = 빈 종이
-  function open(pickForm, blank) {
+  // pick(양식) = 고른 양식으로 쓰기, blank() = 빈 종이, managing = 관리부터 (홈의 [양식 편집])
+  function open(pickForm, blank, managing = false) {
     onPick = pickForm;
     onBlank = blank;
-    manage = false;
+    manage = managing;
     if (!$('forms').open) $('forms').showModal();
     draw();
     $('forms-scroll').scrollTop = 0;

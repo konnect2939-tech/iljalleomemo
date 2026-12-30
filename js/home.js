@@ -5,7 +5,8 @@ const Home = (() => {
   const $ = id => document.getElementById(id);
   const SORTS = { updated: 'sortUpdated', folder: 'sortFolder', created: 'sortCreated' };
   const HOME_FORMS = 4; // 홈에 보이는 양식 수 (사용자 결정 2026-12-28)
-  let d = null, searching = false, folded = false; // d = memo.js가 넘겨준 것들
+  let d = null, searching = false; // d = memo.js가 넘겨준 것들
+  let folded = false, travel = 0; // 목록을 내려서 잠깐 접힘 · 한쪽으로 이어서 움직인 거리. 버튼으로 접은 것은 ui.formsClosed
 
   function el(tag, className = '', ...kids) {
     const e = document.createElement(tag);
@@ -137,7 +138,7 @@ const Home = (() => {
     const list = Api.listTemplates().slice(0, homeForms());
     const front = el('div', 'sheet sheet-front',
       button('sheet-write', () => d.newMemo(), '', el('span', 'h-clip', t('homeHint'))),
-      button('sheet-all', () => d.openForms(), t('formsAll'), Look.icon('up')));
+      el('div', 'sheet-acts', act('sheet-edit', 'pen', d.editForms), act('sheet-fold', 'down', toggleForms)));
     $('sheets').replaceChildren(...list.map((x, i) => {
       const look = Look.ofTemplate(x);
       const b = Look.paint(button('sheet', () => d.useTemplate(x), '', el('span', 'h-clip', x.name), Look.glyph(look.icon, 26)), look);
@@ -147,18 +148,41 @@ const Home = (() => {
     document.body.style.setProperty('--forms', list.length);
     fold(folded && $('memo-list').childElementCount > 0);
   }
+  // 동그라미 + 아래 이름. 이름은 fold가 채움
+  const act = (className, icon, onclick) => button(`sheet-act ${className}`, onclick, '', el('i', '', Look.icon(icon, 22)), el('span'));
   function fold(on) {
     folded = on;
-    $('sheets').classList.toggle('folded', on);
-    $('sheets').querySelectorAll('button.sheet').forEach(b => { b.inert = on; });
+    const box = $('sheets'), forms = box.querySelectorAll('button.sheet'), shut = on || !!d.ui.formsClosed;
+    const edit = box.querySelector('.sheet-edit'), toggle = box.querySelector('.sheet-fold'), clip = box.querySelector('.sheet-write .h-clip');
+    box.classList.toggle('folded', shut);
+    document.body.classList.toggle('forms-closed', !!d.ui.formsClosed);
+    forms.forEach(b => { b.inert = shut; });
+    edit.hidden = shut && forms.length > 0; // 홈에 보일 양식이 없으면 편집만
+    toggle.hidden = !forms.length;
+    // 이름이 길어 "메모 작성"이 잘리면 짧은 이름으로, 그래도 좁으면 두 줄로
+    for (const short of ['', 'Short']) {
+      edit.closest('.sheet-front').classList.toggle('short', !!short);
+      for (const [b, key] of [[edit, 'formsEdit'], [toggle, shut ? 'formsShow' : 'formsHide']]) {
+        b.lastChild.textContent = t(key + short);
+        b.setAttribute('aria-label', t(key));
+      }
+      if (clip.scrollWidth <= clip.clientWidth) break;
+    }
+  }
+  // 버튼으로 접고 펴기. 접으면 다시 펼 때까지 접힌 채로 (이 기기에만 저장)
+  function toggleForms() {
+    d.ui.formsClosed = !(folded || d.ui.formsClosed);
+    d.saveUi();
+    travel = 0;
+    fold(false);
   }
   // 목록을 내리면 양식 종이를 접고, 올리면 다시 펼침. 끝에서 튕기는 것(아이폰)과 조금 흔들리는 것은 무시
   function watchScroll(box) {
-    let last = 0, travel = 0;
+    let last = 0;
     box.addEventListener('scroll', () => {
       const at = Math.max(0, Math.min(box.scrollTop, box.scrollHeight - box.clientHeight)), dy = at - last;
       last = at;
-      if (!dy || !d.narrow.matches) return;
+      if (!dy || !d.narrow.matches || d.ui.formsClosed) return;
       travel = Math.sign(dy) === Math.sign(travel) ? travel + dy : dy;
       if (Math.abs(travel) >= 24 && folded !== travel > 0) fold(travel > 0);
     }, { passive: true });
@@ -207,6 +231,44 @@ const Home = (() => {
     }));
   }
 
+  // ---------- 폰의 뒤로 가기: 열린 화면(검색 · 메모 · 창) 하나마다 방문 기록 한 칸 → 맨 위 하나만 닫힘 ----------
+  function backSteps(history, count, closeTop) {
+    let moving = false; // 화면의 버튼으로 닫아서 남은 칸을 되돌리는 중
+    const depth = () => history.state?.layers ?? 0;
+    function sync() {
+      if (moving) return;
+      const n = count(), extra = depth() - n;
+      if (extra > 0) { moving = true; history.go(-extra); }
+      for (let i = depth() + 1; i <= n; i++) history.pushState({ layers: i }, '');
+    }
+    function onPop() {
+      if (!moving) for (let i = count() - depth(); i > 0; i--) closeTop();
+      moving = false;
+      sync();
+    }
+    return { sync, onPop };
+  }
+  function watchBack() {
+    const dialogs = [...document.querySelectorAll('dialog')], editing = () => document.body.classList.contains('show-editor');
+    let open = []; // 열린 창, 나중에 연 것이 뒤
+    const steps = backSteps(history, () => (d.narrow.matches ? searching + editing() + open.length : 0), () => {
+      if (open.length) open.pop().close();
+      else if (editing()) d.goBack();
+      else setSearching(false);
+    });
+    // 어디서 열고 닫든 여기서 알아챔
+    const watch = new MutationObserver(() => {
+      open = [...open.filter(x => x.open), ...dialogs.filter(x => x.open && !open.includes(x))];
+      steps.sync();
+    });
+    watch.observe(document.body, { attributeFilter: ['class'] });
+    dialogs.forEach(x => watch.observe(x, { attributeFilter: ['open'] }));
+    d.narrow.addEventListener('change', steps.sync);
+    // 열어 둔 채 받은 공유 링크도 popstate가 옴 → 뒤로 가기가 아님
+    addEventListener('popstate', () => { if (!location.hash.startsWith('#tpl=')) steps.onPop(); });
+    steps.sync(); // 창을 연 채 새로 고친 경우
+  }
+
   // 폭이나 언어가 바뀌면: 메뉴(⋯)는 폰에서 서랍 안 ⚙로, 검색 안내 글도 폰용으로
   function layout() {
     const phone = d.narrow.matches;
@@ -239,8 +301,9 @@ const Home = (() => {
     addEventListener('resize', () => { if (d.narrow.matches) renderSheets(); });
     d.narrow.addEventListener('change', () => { layout(); d.renderList(); });
     watchScroll($('sidebar'));
+    watchBack();
     layout();
   }
 
-  return { init, renderList, layout, setSearching, get searching() { return searching; }, dayLabel, when, byFolder, previewOf, homeForms };
+  return { init, renderList, layout, setSearching, get searching() { return searching; }, dayLabel, when, byFolder, previewOf, homeForms, backSteps };
 })();
