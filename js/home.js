@@ -1,12 +1,11 @@
-// 폰 홈: 색 타일 목록 · 아래에 겹친 양식 종이 · 왼쪽 서랍 · 정렬 · 검색 (앱 home.dart와 같은 규칙, 기준은 design/v2/SPEC.md 5번)
-// 720px보다 넓은 화면(PC)은 memo.js의 카드 목록 그대로
+// 목록: 색 타일 목록 · 아래에 겹친 양식 종이 · 왼쪽 서랍 · 정렬 · 검색 (앱 home.dart와 같은 규칙, 기준은 design/v2/SPEC.md 5번)
+// PC는 같은 목록이 왼쪽 칸에 늘 보임 (사용자 결정 2026-12-31). 다른 점은 검색창이 늘 보이는 것과 폰의 뒤로 가기뿐
 const Home = (() => {
   const t = (k, v) => I18n.t(k, v);
   const $ = id => document.getElementById(id);
   const SORTS = { updated: 'sortUpdated', folder: 'sortFolder', created: 'sortCreated' };
   const HOME_FORMS = 4; // 홈에 보이는 양식 수 (사용자 결정 2026-12-28)
-  let d = null, searching = false; // d = memo.js가 넘겨준 것들
-  let folded = false, travel = 0; // 목록을 내려서 잠깐 접힘 · 한쪽으로 이어서 움직인 거리. 버튼으로 접은 것은 ui.formsClosed
+  let d = null, on = false, finding = false; // d = memo.js가 넘겨준 것들, on = 검색 화면, finding = 목록이 검색 결과
 
   function el(tag, className = '', ...kids) {
     const e = document.createElement(tag);
@@ -24,6 +23,12 @@ const Home = (() => {
   const named = (e, label) => { e.setAttribute('role', 'img'); e.setAttribute('aria-label', label); return e; };
 
   // ---------- 순수 규칙 (테스트) ----------
+  const formats = new Map(); // 날짜 형식은 만드는 데 오래 걸려서 다시 씀 (메모가 많을 때)
+  function format(options, x) {
+    const key = I18n.lang + JSON.stringify(options);
+    if (!formats.has(key)) formats.set(key, new Intl.DateTimeFormat(I18n.lang, options));
+    return formats.get(key).format(x);
+  }
   const isSeedTime = date => date.startsWith('2000-01-01');
   const day = x => Date.UTC(x.getFullYear(), x.getMonth(), x.getDate());
   const daysAgo = (x, now) => Math.round((day(now) - day(x)) / 864e5); // 달력 날짜 기준 (서머타임에도 맞게)
@@ -34,14 +39,14 @@ const Home = (() => {
     if (n <= 0) return t('dayToday');
     if (n === 1) return t('dayYesterday');
     return x.getFullYear() === now.getFullYear() && x.getMonth() === now.getMonth() ? t('dayThisMonth')
-      : new Intl.DateTimeFormat(I18n.lang, { year: 'numeric', month: 'long' }).format(x);
+      : format({ year: 'numeric', month: 'long' }, x);
   }
   // 줄 오른쪽: 오늘·어제는 시각 (검색은 묶음 제목이 없어 "오늘"·"어제"), 그 전은 날짜
   function when(date, inSearch, now = new Date()) {
     if (isSeedTime(date)) return '';
     const x = new Date(date);
-    if (daysAgo(x, now) <= 1) return inSearch ? dayLabel(date, now) : new Intl.DateTimeFormat(I18n.lang, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(x);
-    return new Intl.DateTimeFormat(I18n.lang, x.getFullYear() === now.getFullYear() ? { month: 'short', day: 'numeric' } : { dateStyle: 'short' }).format(x);
+    if (daysAgo(x, now) <= 1) return inSearch ? dayLabel(date, now) : format({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }, x);
+    return format(x.getFullYear() === now.getFullYear() ? { month: 'short', day: 'numeric' } : { dateStyle: 'short' }, x);
   }
   // 폴더별 묶음: 서랍 순서대로, 폴더 없는 메모(지웠거나 못 받은 폴더 포함)는 맨 아래. 빈 폴더는 뺌
   function byFolder(memos, folders) {
@@ -64,7 +69,7 @@ const Home = (() => {
   }
 
   function row(m, tpl, folder, query, showPin) {
-    const { ui } = d, hidden = d.isHidden(m), look = Look.ofMemo(m, tpl);
+    const { ui } = d, searching = finding, hidden = d.isHidden(m), look = Look.ofMemo(m, tpl);
     const fields = tpl && !searching && !hidden ? Form.parse(tpl.content, m.content) : null;
     const tile = Look.paint(el('span', 'tile', Look.glyph(look.icon, 24)), look);
     const title = el('span', 'h-title', marked(el('span', 'h-clip'), d.displayTitle(m), query));
@@ -89,15 +94,18 @@ const Home = (() => {
     if (folder) side.append(el('span', 'h-folder', Look.folderIcon(folder, 14), el('span', 'h-clip', folder.name)));
     const b = el('button', 'memo-item home-row', tile, el('span', 'h-main', title, line), side);
     b.dataset.id = m.id;
+    if (m.id === ui.currentId) b.setAttribute('aria-current', 'true'); // PC: 오른쪽에 열린 메모
     return b;
   }
 
   function renderList() {
-    const { ui, filters } = d, all = d.visible(), folders = Api.listFolders(), query = searching ? filters.query.trim() : '';
+    const { ui, filters } = d, all = d.visible(), folders = Api.listFolders();
+    // PC는 검색창만 누르고 아직 안 골랐으면 목록이 그대로 보임
+    const asked = filters.query.trim() || filters.tag || filters.from || filters.to || filters.source;
+    const searching = finding = on && (d.narrow.matches || !!asked), query = searching ? filters.query.trim() : '';
     const tpls = new Map(Api.all('templates').map(x => [x.id, x])); // 지운 양식도 포함 (그 양식으로 쓴 메모의 색을 계속 보여 줌)
     const grouped = !searching && ui.sort === 'folder' && !filters.folder && folders.length > 0;
     // 검색은 폴더와 상관없이 전체에서 (넣어 둔 메모를 못 찾는 일 방지). 아무것도 안 골랐으면 빈 화면
-    const asked = query || filters.tag || filters.from || filters.to || filters.source;
     let memos = searching ? (asked ? Search.filter(all, { ...filters, folder: null }) : []) : Search.filter(all, { folder: filters.folder });
     if (!searching && ui.sort !== 'updated') memos = memos.sort((a, b) => (b.pinned - a.pinned) || b.created_at.localeCompare(a.created_at));
 
@@ -146,16 +154,15 @@ const Home = (() => {
       return b;
     }), front);
     document.body.style.setProperty('--forms', list.length);
-    fold(folded && $('memo-list').childElementCount > 0);
+    fold();
   }
   // 동그라미 + 아래 이름. 이름은 fold가 채움
   const act = (className, icon, onclick) => button(`sheet-act ${className}`, onclick, '', el('i', '', Look.icon(icon, 22)), el('span'));
-  function fold(on) {
-    folded = on;
-    const box = $('sheets'), forms = box.querySelectorAll('button.sheet'), shut = on || !!d.ui.formsClosed;
+  function fold() {
+    const box = $('sheets'), forms = box.querySelectorAll('button.sheet'), shut = !!d.ui.formsClosed;
     const edit = box.querySelector('.sheet-edit'), toggle = box.querySelector('.sheet-fold'), clip = box.querySelector('.sheet-write .h-clip');
     box.classList.toggle('folded', shut);
-    document.body.classList.toggle('forms-closed', !!d.ui.formsClosed);
+    document.body.classList.toggle('forms-closed', shut);
     forms.forEach(b => { b.inert = shut; });
     edit.hidden = shut && forms.length > 0; // 홈에 보일 양식이 없으면 편집만
     toggle.hidden = !forms.length;
@@ -171,21 +178,9 @@ const Home = (() => {
   }
   // 버튼으로 접고 펴기. 접으면 다시 펼 때까지 접힌 채로 (이 기기에만 저장)
   function toggleForms() {
-    d.ui.formsClosed = !(folded || d.ui.formsClosed);
+    d.ui.formsClosed = !d.ui.formsClosed;
     d.saveUi();
-    travel = 0;
-    fold(false);
-  }
-  // 목록을 내리면 양식 종이를 접고, 올리면 다시 펼침. 끝에서 튕기는 것(아이폰)과 조금 흔들리는 것은 무시
-  function watchScroll(box) {
-    let last = 0;
-    box.addEventListener('scroll', () => {
-      const at = Math.max(0, Math.min(box.scrollTop, box.scrollHeight - box.clientHeight)), dy = at - last;
-      last = at;
-      if (!dy || !d.narrow.matches || d.ui.formsClosed) return;
-      travel = Math.sign(dy) === Math.sign(travel) ? travel + dy : dy;
-      if (Math.abs(travel) >= 24 && folded !== travel > 0) fold(travel > 0);
-    }, { passive: true });
+    fold();
   }
 
   // ---------- 왼쪽 서랍: 전체 → 폴더들 → 새 폴더, 맨 아래 휴지통 · 로그인 · 설정 ----------
@@ -193,7 +188,6 @@ const Home = (() => {
     d.filters.folder = folder;
     $('drawer').close();
     $('sidebar').scrollTop = 0;
-    fold(false);
     d.renderList();
   }
   function renderDrawer() {
@@ -213,14 +207,14 @@ const Home = (() => {
   }
 
   // ---------- 윗줄: 정렬 · 검색 ----------
-  function setSearching(on) {
-    searching = on;
+  function setSearching(next) {
+    if (next && on) return $('search').select();
+    on = next;
     document.body.classList.toggle('searching', on);
     $('search').value = d.filters.query = '';
     if (!on) { d.filters.tag = null; $('f-reset').click(); }
-    fold(false);
     d.renderTags(); d.renderList();
-    if (on) $('search').focus();
+    if (on) $('search').focus(); else $('search').blur();
   }
   function renderSort() {
     $('sort-panel').replaceChildren(...Object.entries(SORTS).map(([key, label]) => {
@@ -251,7 +245,7 @@ const Home = (() => {
   function watchBack() {
     const dialogs = [...document.querySelectorAll('dialog')], editing = () => document.body.classList.contains('show-editor');
     let open = []; // 열린 창, 나중에 연 것이 뒤
-    const steps = backSteps(history, () => (d.narrow.matches ? searching + editing() + open.length : 0), () => {
+    const steps = backSteps(history, () => (d.narrow.matches ? on + editing() + open.length : 0), () => {
       if (open.length) open.pop().close();
       else if (editing()) d.goBack();
       else setSearching(false);
@@ -269,16 +263,11 @@ const Home = (() => {
     steps.sync(); // 창을 연 채 새로 고친 경우
   }
 
-  // 폭이나 언어가 바뀌면: 메뉴(⋯)는 폰에서 서랍 안 ⚙로, 검색 안내 글도 폰용으로
+  // 언어가 바뀌면 다시 그림. 메뉴(⚙)는 서랍 안에
   function layout() {
-    const phone = d.narrow.matches;
-    if (!phone) {
-      $('topbar').append($('menu'));
-      if ($('drawer').open) $('drawer').close();
-      if (searching) setSearching(false);
-    } else renderDrawer();
-    $('search').placeholder = t(phone ? 'searchHint' : 'searchPlaceholder');
+    renderDrawer();
     renderSort();
+    $('search').placeholder = t(d.narrow.matches ? 'searchHint' : 'searchPlaceholder');
   }
 
   function init(deps) {
@@ -294,16 +283,18 @@ const Home = (() => {
     $('menu').addEventListener('click', e => { if ($('drawer').open && e.target.closest('.menu-panel button:not(#btn-font-down):not(#btn-font-up)')) $('drawer').close(); });
     $('btn-search').onclick = () => setSearching(true);
     $('btn-search-close').onclick = () => setSearching(false);
+    $('search').onfocus = () => { if (!on) setSearching(true); }; // PC: 늘 보이는 검색창
+    // PC: 아무것도 안 찾고 다른 곳을 누르면 검색을 닫음 (폰은 뒤로 가기)
+    document.addEventListener('click', e => { if (on && !finding && !d.narrow.matches && e.target.isConnected && !e.target.closest('#topbar, .filters, .tag-bar, dialog')) setSearching(false); });
     document.addEventListener('click', e => { if (!$('sort').contains(e.target)) $('sort').open = false; });
-    $('tpl-dialog').addEventListener('close', () => { if (d.narrow.matches) renderSheets(); }); // 양식을 만들거나 고쳤을 수 있음
-    $('forms').addEventListener('close', () => { if (d.narrow.matches) d.renderList(); });
-    Api.onTemplatesChange(() => { if (d.narrow.matches) d.renderList(); });
-    addEventListener('resize', () => { if (d.narrow.matches) renderSheets(); });
+    $('tpl-dialog').addEventListener('close', renderSheets); // 양식을 받았을 수 있음
+    $('forms').addEventListener('close', () => d.renderList());
+    Api.onTemplatesChange(() => d.renderList());
+    addEventListener('resize', renderSheets);
     d.narrow.addEventListener('change', () => { layout(); d.renderList(); });
-    watchScroll($('sidebar'));
     watchBack();
     layout();
   }
 
-  return { init, renderList, layout, setSearching, get searching() { return searching; }, dayLabel, when, byFolder, previewOf, homeForms, backSteps };
+  return { init, renderList, layout, setSearching, get searching() { return on; }, dayLabel, when, byFolder, previewOf, homeForms, backSteps };
 })();

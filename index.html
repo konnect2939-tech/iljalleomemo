@@ -15,26 +15,23 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="일잘러메모">
-<link rel="stylesheet" href="css/style.css?v=08c0aa7">
+<link rel="stylesheet" href="css/style.css?v=3c21013">
 </head>
 <body>
 <header class="topbar" id="topbar">
-  <!-- 폰 홈 윗줄 (앱과 같음): ☰ 폴더 이름 … 정렬 검색 -->
-  <button id="btn-drawer" class="icon home-only" data-i18n-title="folderOpen"></button>
-  <h2 id="home-title" class="home-only"></h2>
-  <button id="btn-back" class="icon only-mobile" data-i18n-title="back">←</button>
-  <h1 class="brand" data-i18n="appName">일잘러메모</h1>
-  <input id="search" type="search" autocomplete="off" data-i18n-ph="searchPlaceholder" data-i18n-title="searchPlaceholder">
-  <details class="menu home-only" id="sort">
+  <!-- 목록 윗줄 (앱과 같음): ☰ 폴더 이름 … 정렬 검색. PC는 검색창이 아래 줄에 늘 보임 -->
+  <button id="btn-drawer" class="icon" data-i18n-title="folderOpen"></button>
+  <h1 id="home-title"></h1>
+  <button id="btn-back" class="icon" data-i18n-title="back"></button>
+  <input id="search" type="search" autocomplete="off" data-i18n-title="search">
+  <details class="menu" id="sort">
     <summary class="icon" data-i18n-title="sort"></summary>
     <div class="menu-panel" id="sort-panel"></div>
   </details>
-  <button id="btn-search" class="icon home-only" data-i18n-title="search"></button>
-  <button id="btn-search-close" class="icon home-only" data-i18n-title="searchClose"></button>
-  <button id="btn-new" class="primary" data-i18n-title="newMemoHint"><span data-i18n="newMemo"></span></button>
-  <button id="btn-tpl" class="tpl-top" data-i18n="tplButton" data-i18n-title="tplButtonHint"></button>
+  <button id="btn-search" class="icon" data-i18n-title="search"></button>
+  <button id="btn-search-close" class="icon" data-i18n-title="searchClose"></button>
   <details class="menu" id="menu">
-    <summary class="icon" data-i18n-title="menu"><span class="menu-dots">⋯</span></summary>
+    <summary class="icon" data-i18n-title="menu"></summary>
     <div class="menu-panel">
       <button id="btn-import" data-i18n="import"></button>
       <button id="btn-export-all" data-i18n="exportAll"></button>
@@ -70,13 +67,11 @@
         <button id="f-reset" data-i18n="filterReset"></button>
       </div>
     </details>
-    <div id="folder-bar" class="tag-bar folder-bar"></div>
     <div id="tag-bar" class="tag-bar" hidden></div>
     <ul id="memo-list" class="memo-list"></ul>
     <p id="empty-list" class="empty" hidden></p>
-    <button id="btn-trash" class="trash-btn" type="button"></button>
   </aside>
-  <!-- 폰 홈 아래에 겹친 양식 종이 -->
+  <!-- 목록 아래에 겹친 양식 종이 -->
   <div id="sheets" class="sheets"></div>
 
   <section class="editor">
@@ -86,102 +81,77 @@
     </div>
     <div id="memo-pane" class="memo-pane" hidden>
       <div class="editor-head">
-        <button id="form-back" class="icon form-only" data-i18n-title="back"></button>
-        <div id="toolbar" class="toolbar" role="toolbar">
-          <!-- 글꼴 도구: 보이는 모양(크기·폰트) + 밑줄·취소선·형광펜 -->
-          <details class="menu tool-menu" id="tool-font">
-            <summary><span aria-hidden="true">Aa</span> <span data-i18n="toolFont"></span></summary>
-            <div class="menu-panel tool-panel">
-              <!-- 폰: 꾸미기 12개를 [Aa] 하나에 (앱과 같음) -->
-              <div class="fmt-grid">
-                <button data-fmt="bold"><span aria-hidden="true"><b>B</b></span><small data-i18n="fmtBold"></small></button>
-                <button data-fmt="underline"><span aria-hidden="true"><u>U</u></span><small data-i18n="fmtUnderline"></small></button>
-                <button data-fmt="strike"><span aria-hidden="true"><s>S</s></span><small data-i18n="fmtStrike"></small></button>
-                <button data-fmt="mark"><span aria-hidden="true"><mark>H</mark></span><small data-i18n="fmtMark"></small></button>
-                <button data-fmt="link"><span aria-hidden="true">↗</span><small data-i18n="fmtLink"></small></button>
-                <button data-fmt="quote"><span aria-hidden="true">”</span><small data-i18n="fmtQuote"></small></button>
-                <button data-fmt="h1"><span aria-hidden="true">H1</span><small data-i18n="fmtH1"></small></button>
-                <button data-fmt="h2"><span aria-hidden="true">H2</span><small data-i18n="fmtH2"></small></button>
-                <button data-fmt="task"><span aria-hidden="true">☑</span><small data-i18n="fmtTask"></small></button>
-                <button data-fmt="ul"><span aria-hidden="true">•</span><small data-i18n="fmtList"></small></button>
-                <button data-fmt="ol"><span aria-hidden="true">1.</span><small data-i18n="fmtOrdered"></small></button>
-                <button data-fmt="hr"><span aria-hidden="true">―</span><small data-i18n="fmtHr"></small></button>
-              </div>
-              <button data-fmt="memoLink" class="fmt-wide" data-i18n="fmtMemoLink"></button>
-              <button id="tool-more-font" class="fmt-wide" aria-expanded="false" data-i18n="toolFace"></button>
-              <div class="row"><span data-i18n="fontSize"></span><button data-font-step="-0.1">A−</button><button data-font-step="0.1">A+</button></div>
-              <p class="tool-label" data-i18n="fontFamily"></p>
-              <div id="font-list" class="tool-grid">
-                <button data-font="system" data-i18n="font_system"></button>
-                <button data-font="gangwon" data-i18n="font_gangwon"></button>
-                <button data-font="gothic" data-i18n="font_gothic"></button>
-                <button data-font="myeongjo" data-i18n="font_myeongjo"></button>
-                <button data-font="round" data-i18n="font_round"></button>
-                <button data-font="pen" data-i18n="font_pen"></button>
-              </div>
-              <p class="tool-label pc-style" data-i18n="textStyle"></p>
-              <div class="tool-grid pc-style">
-                <button data-fmt="underline" data-i18n-title="fmtUnderline"><u>U</u></button>
-                <button data-fmt="strike" data-i18n-title="fmtStrike"><s>S</s></button>
-                <button data-fmt="mark" data-i18n-title="fmtMark"><mark>H</mark></button>
-              </div>
-            </div>
-          </details>
-          <!-- 서식 도구: md 작성 기호 -->
-          <details class="menu tool-menu" id="tool-md">
-            <summary><span aria-hidden="true">✎</span> <span data-i18n="toolMd"></span></summary>
-            <div class="menu-panel tool-panel">
-              <div class="tool-grid">
-                <button data-fmt="h1" data-i18n-title="fmtH1">H1</button>
-                <button data-fmt="h2" data-i18n-title="fmtH2">H2</button>
-                <button data-fmt="h3" data-i18n-title="fmtH3">H3</button>
-                <button data-fmt="bold" data-i18n-title="fmtBold"><b>B</b></button>
-                <button data-fmt="ul" data-i18n-title="fmtList">•</button>
-                <button data-fmt="ol" data-i18n-title="fmtOrdered">1.</button>
-                <button data-fmt="quote" data-i18n-title="fmtQuote">❝</button>
-                <button data-fmt="hr" data-i18n-title="fmtHr">―</button>
-                <button data-fmt="link" data-i18n-title="fmtLink">🔗</button>
-                <button data-fmt="memoLink" data-i18n-title="fmtMemoLink">[[ ]]</button>
-              </div>
-            </div>
-          </details>
-        </div>
-        <div class="editor-actions">
-          <button id="form-look" class="form-only" data-i18n-title="lookChange"></button>
-          <button id="btn-mode"></button>
-          <!-- 더보기: 가끔 쓰는 기능 (고정 · 잠금 · 내려받기 · 삭제) -->
-          <details class="menu tool-menu" id="tool-more">
-            <summary data-i18n-title="moreActions">⋯</summary>
-            <div class="menu-panel tool-panel more-panel">
-              <button id="btn-pin"></button>
-              <button id="btn-lock"></button>
-              <button id="btn-move" data-i18n="moveToFolder"></button>
-              <button id="btn-export" data-i18n="exportOne"></button>
-              <button id="btn-delete" class="danger" data-i18n="delete"></button>
-            </div>
-          </details>
-        </div>
+        <button id="form-back" class="icon" data-i18n-title="back"></button>
+        <button id="btn-edit" data-i18n="edit" hidden></button>
+        <!-- 폰은 ⋯ 하나에, PC는 #acts를 밖으로 꺼내 이름까지 보임 (memo.js fit, 사용자 결정 2026-12-31) -->
+        <details class="menu tool-menu" id="tool-more">
+          <summary data-i18n-title="moreActions"></summary>
+          <div class="acts" id="acts">
+            <button id="btn-ai"></button>
+            <button id="form-other"></button>
+            <button id="form-look"></button>
+            <hr>
+            <button id="btn-pin"></button>
+            <button id="btn-move"></button>
+            <button id="btn-lock"></button>
+            <button id="btn-delete" class="danger"></button>
+          </div>
+        </details>
       </div>
-      <textarea id="content" spellcheck="false" data-i18n-ph="contentPlaceholder" data-i18n-title="contentPlaceholder"></textarea>
-      <!-- 폰: 자유 메모. 쓰는 곳에서 바로 꾸며짐 (live-md.js) -->
+      <!-- 저장할 md 원문을 담아 두는 곳. 화면에는 안 보임 -->
+      <textarea id="content" hidden></textarea>
+      <!-- 자유 메모. 쓰는 곳에서 바로 꾸며짐 (live-md.js) -->
       <div id="live" class="live" role="textbox" aria-multiline="true" spellcheck="false" data-i18n-title="memoText"></div>
       <article id="preview" class="preview" hidden></article>
-      <!-- 폰: 양식 메모를 칸으로 쓰기 (form-view.js) -->
-      <div class="form-top form-only">
+      <!-- 양식 메모를 칸으로 쓰기 (form-view.js) -->
+      <div class="form-top">
         <input id="form-title" autocomplete="off" enterkeyhint="next" data-i18n-ph="formTitle" data-i18n-title="formTitle">
         <div id="form-bars" class="form-bars" aria-hidden="true"></div>
         <p id="form-count" aria-live="polite"></p>
       </div>
-      <div id="form-cells" class="form-cells form-only"></div>
+      <div id="form-cells" class="form-cells"></div>
       <div id="related" class="related" hidden>
         <div id="similar-box" hidden><span class="related-label" data-i18n="similar"></span><span id="similar-list"></span></div>
         <div id="backlink-box" hidden><span class="related-label" data-i18n="backlinks"></span><span id="backlink-list"></span></div>
       </div>
       <footer class="meta"><span id="meta-folder"></span><span id="meta-tags"></span><span id="meta-time"></span><span id="save-state"></span></footer>
-      <div class="form-bar form-only">
+      <div class="form-bar">
         <button id="live-link" class="pill dark" hidden></button>
         <div id="form-tools" class="form-pill">
-          <button id="form-other" class="icon" data-i18n-title="tplButtonHint"></button>
+          <div id="toolbar" class="toolbar" role="toolbar">
+            <!-- [Aa] 하나에 꾸미기 12개 (앱과 같음). 넓은 PC에서는 .fmt-grid를 밖으로 펼침 (memo.js fit) -->
+            <details class="menu tool-menu" id="tool-font">
+              <summary><span aria-hidden="true">Aa</span><small data-i18n="toolFont"></small></summary>
+              <div class="menu-panel tool-panel">
+                <div class="fmt-grid">
+                  <button data-fmt="bold"><span aria-hidden="true"><b>B</b></span><small data-i18n="fmtBold"></small></button>
+                  <button data-fmt="underline"><span aria-hidden="true"><u>U</u></span><small data-i18n="fmtUnderline"></small></button>
+                  <button data-fmt="strike"><span aria-hidden="true"><s>S</s></span><small data-i18n="fmtStrike"></small></button>
+                  <button data-fmt="mark"><span aria-hidden="true"><mark>H</mark></span><small data-i18n="fmtMark"></small></button>
+                  <button data-fmt="link"><span aria-hidden="true">↗</span><small data-i18n="fmtLink"></small></button>
+                  <button data-fmt="quote"><span aria-hidden="true">”</span><small data-i18n="fmtQuote"></small></button>
+                  <button data-fmt="h1"><span aria-hidden="true">H1</span><small data-i18n="fmtH1"></small></button>
+                  <button data-fmt="h2"><span aria-hidden="true">H2</span><small data-i18n="fmtH2"></small></button>
+                  <button data-fmt="task"><span aria-hidden="true">☑</span><small data-i18n="fmtTask"></small></button>
+                  <button data-fmt="ul"><span aria-hidden="true">•</span><small data-i18n="fmtList"></small></button>
+                  <button data-fmt="ol"><span aria-hidden="true">1.</span><small data-i18n="fmtOrdered"></small></button>
+                  <button data-fmt="hr"><span aria-hidden="true">―</span><small data-i18n="fmtHr"></small></button>
+                </div>
+                <button data-fmt="memoLink" class="fmt-wide" data-i18n="fmtMemoLink"></button>
+                <button id="tool-more-font" class="fmt-wide" aria-expanded="false" data-i18n="toolFace"></button>
+                <div class="row"><span data-i18n="fontSize"></span><button data-font-step="-0.1">A−</button><button data-font-step="0.1">A+</button></div>
+                <p class="tool-label" data-i18n="fontFamily"></p>
+                <div id="font-list" class="tool-grid">
+                  <button data-font="system" data-i18n="font_system"></button>
+                  <button data-font="gangwon" data-i18n="font_gangwon"></button>
+                  <button data-font="gothic" data-i18n="font_gothic"></button>
+                  <button data-font="myeongjo" data-i18n="font_myeongjo"></button>
+                  <button data-font="round" data-i18n="font_round"></button>
+                  <button data-font="pen" data-i18n="font_pen"></button>
+                </div>
+              </div>
+            </details>
+          </div>
           <button id="form-next"></button>
         </div>
       </div>
@@ -189,7 +159,7 @@
   </section>
 </main>
 
-<!-- 폰: 폴더 서랍 -->
+<!-- 폴더 서랍 -->
 <dialog id="drawer" class="drawer" data-i18n-title="folderOpen">
   <div id="drawer-list" class="drawer-list"></div>
   <div id="drawer-foot" class="drawer-foot"></div>
@@ -201,7 +171,7 @@
   <div id="tpl-body" class="tpl-body"></div>
 </dialog>
 
-<!-- 폰: 양식 펼치기 · 관리 (forms.js) -->
+<!-- 양식 펼치기 · 관리 (forms.js) -->
 <dialog id="forms" class="forms" aria-labelledby="forms-title">
   <div class="forms-head">
     <h2 id="forms-title"></h2>
@@ -214,7 +184,7 @@
     <button type="button" id="forms-new" class="pill dark" data-i18n="formsNew"></button>
   </div>
 </dialog>
-<!-- 폰: 양식 만들기 · 고치기 (forms.js) -->
+<!-- 양식 만들기 · 고치기 (forms.js) -->
 <dialog id="form-edit" class="form-edit" data-i18n-title="formFields">
   <div class="fe-head">
     <button type="button" id="fe-back" class="icon" data-i18n-title="cancel"></button>
@@ -237,14 +207,14 @@
     <button type="button" data-kind="text"></button>
   </div></div>
 </dialog>
-<!-- 폰: 아래에서 올라오는 판 (아이콘과 색 · 양식 지우기 · 양식 공유) -->
+<!-- 판: 폰은 아래에서 올라오고 PC는 가운데 (AI에게 보내기 · 아이콘과 색 · 양식 지우기 · 양식 공유) -->
 <dialog id="panel" class="lock-dialog panel" aria-labelledby="panel-title">
   <form method="dialog" class="lock-close"><button data-i18n-title="close">✕</button></form>
   <h2 id="panel-title"></h2>
   <div id="panel-body" class="tpl-body"></div>
 </dialog>
 
-<dialog id="folder-dialog" class="lock-dialog tpl-dialog" aria-labelledby="folder-title">
+<dialog id="folder-dialog" class="lock-dialog panel" aria-labelledby="folder-title">
   <form method="dialog" class="lock-close"><button data-i18n-title="close">✕</button></form>
   <h2 id="folder-title"></h2>
   <div id="folder-body" class="tpl-body"></div>
@@ -331,27 +301,27 @@
 <div id="toast" class="toast" role="status" aria-live="polite"><span id="toast-msg"></span><button id="toast-action" hidden></button></div>
 
 <!-- defer: 한꺼번에 받고 적힌 순서대로 실행 (없으면 하나씩 받아서 느린 인터넷에서 오래 걸림) -->
-<script defer src="js/vendor/marked.min.js?v=08c0aa7"></script>
-<script defer src="js/vendor/purify.min.js?v=08c0aa7"></script>
-<script defer src="js/api.js?v=08c0aa7"></script>
-<script defer src="js/search.js?v=08c0aa7"></script>
-<script defer src="js/look.js?v=08c0aa7"></script>
-<script defer src="js/form.js?v=08c0aa7"></script>
-<script defer src="js/form-view.js?v=08c0aa7"></script>
-<script defer src="js/live-md.js?v=08c0aa7"></script>
-<script defer src="js/import.js?v=08c0aa7"></script>
-<script defer src="js/i18n.js?v=08c0aa7"></script>
-<script defer src="js/lock.js?v=08c0aa7"></script>
-<script defer src="js/vendor/supabase.js?v=08c0aa7"></script>
-<script defer src="js/config.js?v=08c0aa7"></script>
-<script defer src="js/auth.js?v=08c0aa7"></script>
-<script defer src="js/sync.js?v=08c0aa7"></script>
-<script defer src="js/templates.js?v=08c0aa7"></script>
-<script defer src="js/forms.js?v=08c0aa7"></script>
-<script defer src="js/folders.js?v=08c0aa7"></script>
-<script defer src="js/trash.js?v=08c0aa7"></script>
-<script defer src="js/pwa.js?v=08c0aa7"></script>
-<script defer src="js/home.js?v=08c0aa7"></script>
-<script defer src="js/memo.js?v=08c0aa7"></script>
+<script defer src="js/vendor/marked.min.js?v=3c21013"></script>
+<script defer src="js/vendor/purify.min.js?v=3c21013"></script>
+<script defer src="js/api.js?v=3c21013"></script>
+<script defer src="js/search.js?v=3c21013"></script>
+<script defer src="js/look.js?v=3c21013"></script>
+<script defer src="js/form.js?v=3c21013"></script>
+<script defer src="js/form-view.js?v=3c21013"></script>
+<script defer src="js/live-md.js?v=3c21013"></script>
+<script defer src="js/import.js?v=3c21013"></script>
+<script defer src="js/i18n.js?v=3c21013"></script>
+<script defer src="js/lock.js?v=3c21013"></script>
+<script defer src="js/vendor/supabase.js?v=3c21013"></script>
+<script defer src="js/config.js?v=3c21013"></script>
+<script defer src="js/auth.js?v=3c21013"></script>
+<script defer src="js/sync.js?v=3c21013"></script>
+<script defer src="js/templates.js?v=3c21013"></script>
+<script defer src="js/forms.js?v=3c21013"></script>
+<script defer src="js/folders.js?v=3c21013"></script>
+<script defer src="js/trash.js?v=3c21013"></script>
+<script defer src="js/pwa.js?v=3c21013"></script>
+<script defer src="js/home.js?v=3c21013"></script>
+<script defer src="js/memo.js?v=3c21013"></script>
 </body>
 </html>

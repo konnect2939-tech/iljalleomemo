@@ -31,8 +31,11 @@ const Look = (() => {
     folder: 'M3 7h7l2 3h11v11H3z', forms: 'M8 4h14v14M4 9h13v13H4z', user: 'M13 4a4.5 4.5 0 1 1 0 9a4.5 4.5 0 1 1 0-9M4 22c1-4 5-6 9-6s8 2 9 6',
     pen: 'M5 21l1-5L17 5l4 4L10 20z', grip: 'M5 9h16M5 17h16', back: 'M16 5l-8 8 8 8',
     check: 'M5 13.5l5 5L21 7', plus: 'M13 4v18M4 13h18', pin: 'M9 4h8l-1 7 4 4H6l4-4zM13 15v8',
+    send: 'M13 16V4M8 8.5l5-5 5 5M5 14v7h16v-7', copy: 'M9 9h13v13H9zM17 9V4H4v13h5',
     gear: 'M13 9.5a3.5 3.5 0 1 1 0 7a3.5 3.5 0 1 1 0-7M13 3l2 3 3.5-.8 1 3.5L23 10.2 21.7 13l1.3 2.8-3.5 1.5-1 3.5L15 20l-2 3-2-3-3.5.8-1-3.5L3 15.8 4.3 13 3 10.2l3.5-1.5 1-3.5L11 6z',
   };
+  // 창 바깥(어두운 곳)을 누른 것인지. 키보드로 누른 버튼(좌표 0, 0)은 target이 달라 걸러짐
+  const outside = (e, dialog) => { const r = dialog.getBoundingClientRect(); return e.target === dialog && (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right); };
   const FOLDER = 'M2 7a3 3 0 0 1 3-3h5.5l3 3.5H21a3 3 0 0 1 3 3V19a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3z';
   const COLORS = { yellow: '#FFCF3F', orange: '#FF7144', pink: '#FFA3C4', violet: '#B7A3FF', cobalt: '#2B46E3', sky: '#8CCBFF', mint: '#92E3C4', lime: '#C9E265' };
   const FOLDER_COLORS = ['yellow', 'orange', 'red', 'purple', 'blue', 'teal', 'green', 'gray']; // 색 값은 style.css의 --fd-…
@@ -97,5 +100,5 @@ const Look = (() => {
   }
   const folderSwatches = (value, onPick) => swatches(Object.fromEntries(FOLDER_COLORS.map(c => [c, `var(--fd-${c}-bright)`])), value, onPick);
 
-  return { GLYPHS, COLORS, FOLDER_COLORS, swatches, folderSwatches, ofTemplate, ofMemo, paint, glyph, icon, folderIcon };
+  return { GLYPHS, COLORS, FOLDER_COLORS, swatches, folderSwatches, ofTemplate, ofMemo, paint, glyph, icon, folderIcon, outside };
 })();

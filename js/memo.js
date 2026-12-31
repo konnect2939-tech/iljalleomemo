@@ -28,11 +28,11 @@
   }
 
   const readJson = key => { try { return JSON.parse(localStorage.getItem(key)) || {}; } catch { return {}; } };
-  const ui = { currentId: null, mode: 'edit', lang: null, sort: 'updated', closedFolders: [], formsClosed: false, theme: 'system', fontScale: 1, fontFamily: 'system', ...readJson(UI_KEY) };
+  const ui = { currentId: null, lang: null, sort: 'updated', closedFolders: [], formsClosed: false, theme: 'system', fontScale: 1, fontFamily: 'system', ...readJson(UI_KEY) };
   const saveUi = () => localStorage.setItem(UI_KEY, JSON.stringify(ui));
   const current = () => (ui.currentId && Api.get(ui.currentId)) || null;
   const filters = { query: '', tag: null, from: '', to: '', source: '', folder: null };
-  let saveTimer = null, dirty = false, toastTimer = null, mode = ui.mode; // mode = 지금 화면. 칸으로 쓰는 메모는 늘 편집부터라 ui.mode와 다를 수 있음
+  let saveTimer = null, dirty = false, toastTimer = null, mode = 'edit'; // mode = 지금 화면 ('edit' · 'view'). 메모를 열면 늘 편집부터
 
   // 보기 화면에 허용하는 것: md가 만드는 것 + <u>·<mark> 등 글자 꾸밈. 입력창·버튼·style은 막음 (받은 글이 가짜 로그인 창을 그리지 못하게)
   const SAFE_HTML = {
@@ -54,10 +54,6 @@
 
   // ---------- 표시용 ----------
   const displayTitle = m => m.title || t('untitled');
-  function snippet(m) {
-    const rest = m.content.split('\n').filter(l => l.trim()).slice(1).join('\n');
-    return Search.plain(rest).replace(/\s+/g, ' ').slice(0, 120);
-  }
   // 안 고친 안내 메모의 날짜(2000년, 목록 맨 아래로 보내는 용도)는 안 보여 줌
   const fmtDate = iso => iso.startsWith('2000-01-01') ? '' : new Intl.DateTimeFormat(I18n.lang, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
   const lineStart = (v, s) => (s ? v.lastIndexOf('\n', s - 1) + 1 : 0);
@@ -85,8 +81,8 @@
     $('btn-theme').textContent = `${t('theme')}: ${t('theme_' + ui.theme)}`;
     tintBar();
   }
-  // 폰 상단 상태 표시줄 색 = 지금 보이는 윗줄 색 (홈과 편집 화면, 라이트/다크가 다름)
-  const tintBar = () => { document.querySelector('meta[name="theme-color"]').content = getComputedStyle($(document.body.classList.contains('form-open') ? 'memo-pane' : 'topbar')).backgroundColor; };
+  // 폰 상단 상태 표시줄 색 = 지금 보이는 윗줄 색 (홈과 편집 화면, 라이트/다크가 다름). PC는 늘 왼쪽 목록 색
+  const tintBar = () => { document.querySelector('meta[name="theme-color"]').content = getComputedStyle($(narrow.matches && document.body.classList.contains('form-open') ? 'memo-pane' : 'topbar')).backgroundColor; };
   function showEditor(on) { document.body.classList.toggle('show-editor', on); tintBar(); }
 
   // ---------- 렌더링 ----------
@@ -108,59 +104,9 @@
     for (const [g, n] of tags) chip(`#${g} ${n}`, g);
   }
 
-  // 폴더 줄: [전체 N] [📁 회사 N] … [✎](고른 폴더 관리) [＋](이 폴더에 새 메모) [+ 폴더]. 폴더는 선택 기능 (결정 0006)
-  function renderFolders() {
-    const bar = $('folder-bar');
-    const all = visible();
-    const folders = Api.listFolders();
-    if (filters.folder && !folders.some(f => f.id === filters.folder)) filters.folder = null;
-    const chip = (label, onclick, active = false, title = '') => {
-      const b = document.createElement('button');
-      b.className = 'chip' + (active ? ' active' : '');
-      b.textContent = label;
-      if (title) { b.title = title; b.setAttribute('aria-label', title); }
-      if (active) b.setAttribute('aria-pressed', 'true');
-      b.onclick = onclick;
-      return b;
-    };
-    const pickFolder = id => () => { filters.folder = id; renderList(); };
-    // 폴더 줄 모양: [아이콘] 이름 ……… 개수 (아이콘 색은 순서대로 번갈아)
-    const folderChip = (f, i, active) => {
-      const c = chip('', pickFolder(f.id), active);
-      c.insertAdjacentHTML('afterbegin', `<svg class="folder-ico fc-${i % 5}" viewBox="0 0 25 24" aria-hidden="true"><g class="back" transform="translate(1.6 1.6)"><path d="${FOLDER_D[0]}"/><path d="${FOLDER_D[1]}"/></g><path class="front" d="${FOLDER_D[0]}"/><path class="front" d="${FOLDER_D[1]}"/></svg>`);
-      const count = document.createElement('span');
-      count.className = 'count';
-      count.textContent = all.filter(m => m.folder_id === f.id).length;
-      c.append(f.name, count);
-      return c;
-    };
-    const add = chip(t('folderAdd'), async () => { const f = await Folders.create(); if (f) { filters.folder = f.id; renderList(); } });
-    add.classList.add('add');
-    bar.replaceChildren(
-      chip(`${t('folderAll')} ${all.length}`, pickFolder(null), !filters.folder),
-      ...folders.flatMap((f, i) => {
-        const active = filters.folder === f.id;
-        const c = folderChip(f, i, active);
-        if (!active) return [c];
-        // 고른 폴더는 같은 줄 오른쪽에 ✎ 관리 · ＋ 이 폴더에 새 메모 (newMemo가 고른 폴더에 넣음)
-        const row = document.createElement('div');
-        row.className = 'folder-row';
-        row.append(c,
-          chip('✎', async () => { await Folders.manage(f); renderList(); renderMeta(); }, false, t('folderManage')),
-          chip('＋', () => newMemo(), false, t('folderNewMemo', { name: f.name })));
-        return [row];
-      }),
-      add);
-  }
-  // 폴더 아이콘 모양 (뒷판 · 앞판) — 디자인 시안의 그림
-  const FOLDER_D = [
-    'M2.5 6.5a1.5 1.5 0 0 1 1.5-1.5h5l2 2h9a1.5 1.5 0 0 1 1.5 1.5v10a1.5 1.5 0 0 1-1.5 1.5H4a1.5 1.5 0 0 1-1.5-1.5Z',
-    'M2.5 10H21.5V18.5A1.5 1.5 0 0 1 20 20H4A1.5 1.5 0 0 1 2.5 18.5Z',
-  ];
-
   // ---------- 스와이프 (터치): 오른쪽 → 🔒 잠금 · 📁 이동 · 🗑 삭제 버튼, 왼쪽 → 바로 고정 켜기/끄기 ----------
-  // PC(마우스)는 편집 화면 ⋯ 메뉴에 같은 기능
-  const TRIGGER = 72, reveal = () => (narrow.matches ? 222 : 206);
+  // 마우스는 편집 화면의 버튼으로
+  const TRIGGER = 72, REVEAL = 222;
   let openRow = null;
   function closeRow() {
     if (!openRow) return;
@@ -170,7 +116,6 @@
     openRow = null;
   }
   function bindSwipe(li, item, m) {
-    const REVEAL = reveal();
     let x0 = 0, y0 = 0, dx = 0, id = null, dragging = false;
     item.addEventListener('pointerdown', e => {
       if (e.pointerType === 'mouse') return;
@@ -205,17 +150,15 @@
     item.addEventListener('pointercancel', end);
   }
 
-  // 메모 한 줄 = 앞의 버튼(b) + 밀었을 때 뒤에서 보이는 버튼들 (키보드·스크린리더는 ⋯ 메뉴 사용)
+  // 메모 한 줄 = 앞의 버튼(b) + 밀었을 때 뒤에서 보이는 버튼들 (키보드·스크린리더는 편집 화면의 버튼 사용)
   function swipeRow(m, b) {
     const make = (tag, cls, ...kids) => { const e = document.createElement(tag); e.className = cls; e.append(...kids); return e; };
-    const face = (icon, emoji, label) => (narrow.matches ? [Look.icon(icon, 22), label] : [`${emoji}\n${label}`]);
-    const act = (cls, kids, run) => { const x = make('button', cls, ...kids); x.tabIndex = -1; x.onclick = () => { closeRow(); run(); }; return x; };
+    const act = (cls, icon, label, run) => { const x = make('button', cls, Look.icon(icon, 22), label); x.tabIndex = -1; x.onclick = () => { closeRow(); run(); }; return x; };
     const acts = make('div', 'swipe-actions',
-      act('swipe-lock', face('lock', '🔒', m.locked ? t('lockOff') : t('lockOn')), () => lockToggle(m.id)),
-      act('swipe-move', face('folder', '📁', t('moveShort')), () => moveToFolder(m.id)),
-      act('swipe-del', face('trash', '🗑', t('delete')), () => removeMemo(m.id)));
-    const label = m.pinned ? t('unpin') : t('pin');
-    const pin = make('div', 'swipe-pin', ...(narrow.matches ? [Look.icon('pin', 22), label] : ['📌 ' + label]));
+      act('swipe-lock', 'lock', m.locked ? t('lockOff') : t('lockOn'), () => lockToggle(m.id)),
+      act('swipe-move', 'folder', t('moveShort'), () => moveToFolder(m.id)),
+      act('swipe-del', 'trash', t('delete'), () => removeMemo(m.id)));
+    const pin = make('div', 'swipe-pin', Look.icon('pin', 22), m.pinned ? t('unpin') : t('pin'));
     acts.setAttribute('aria-hidden', 'true');
     pin.setAttribute('aria-hidden', 'true');
     const li = make('li', 'swipe-row', acts, pin, b);
@@ -229,40 +172,12 @@
   }
 
   function renderList() {
-    renderFolders();
+    if (filters.folder && !Api.getFolder(filters.folder)) filters.folder = null; // 지운 폴더를 보고 있었으면 전체로
     openRow = null;
-    if (narrow.matches) return Home.renderList();
-    const all = visible();
-    const memos = Search.filter(all, filters);
-    const make = (tag, cls, text) => { const s = document.createElement(tag); s.className = cls; if (text != null) s.textContent = text; return s; };
-    const folderIds = Api.listFolders().map(f => f.id);
-    const pinnedN = memos.filter(m => m.pinned).length; // Search.filter가 고정 메모를 맨 위로 정렬
-    $('memo-list').replaceChildren(...memos.flatMap((m, i) => {
-      // 고정 메모가 있으면 "고정됨" · "메모" 묶음 제목
-      const head = pinnedN && (i === 0 ? t('pinnedGroup') : i === pinnedN ? t('notesGroup') : null);
-      const b = make('button', 'memo-item');
-      b.dataset.id = m.id;
-      if (m.id === ui.currentId) b.setAttribute('aria-current', 'true');
-      const folder = !filters.folder && m.folder_id && Api.getFolder(m.folder_id);
-      const title = make('span', 'title');
-      const fi = folderIds.indexOf(m.folder_id);
-      if (fi >= 0) title.append(make('span', `dot fc-${fi % 5}`)); // 폴더 색 (왼쪽 폴더 줄 아이콘과 같은 색)
-      title.append(make('span', 'title-text', (m.pinned ? '📌 ' : '') + (m.locked ? '🔒 ' : '') + displayTitle(m)));
-      if (m.id === ui.currentId) title.append(make('span', 'badge', t('memoOpenBadge')));
-      b.append(
-        title,
-        make('span', 'snippet', isHidden(m) ? t('lockedSnippet') : snippet(m)),
-        make('span', 'date', fmtDate(m.updated_at) + (folder ? ` · 📁 ${folder.name}` : '')));
-      const li = swipeRow(m, b);
-      return head ? [make('li', 'group-name', head), li] : [li];
-    }));
-    $('empty-list').hidden = memos.length > 0;
-    $('empty-list').textContent = !all.length ? t('emptyList') : filters.folder && !filters.query.trim() ? t('emptyFolder') : t('emptySearch');
-    const n = Api.trash().length;
-    $('btn-trash').textContent = '🗑 ' + t('trash') + (n ? ` (${n})` : '');
+    Home.renderList();
   }
 
-  // ---------- 고정 · 잠금 · 폴더 이동 (스와이프와 ⋯ 메뉴가 같이 씀) ----------
+  // ---------- 고정 · 잠금 · 폴더 이동 (스와이프와 편집 화면의 버튼이 같이 씀) ----------
   // 열어 둔 메모면 먼저 저장. 아무것도 안 적은 양식 메모도 이제 남으므로 양식 이름을 제목으로
   function settle(id) {
     if (id !== ui.currentId) return;
@@ -312,7 +227,7 @@
     if (!m) { showEditor(false); return; }
     if (hidden) return;
     $('content').value = m.content;
-    setMode(openDoc() ? 'edit' : ui.mode, false);
+    setMode(mode, false);
     renderMeta();
   }
 
@@ -323,11 +238,41 @@
     $('meta-folder').textContent = folder ? '📁 ' + folder.name : '';
     $('meta-tags').textContent = m.tags.map(g => '#' + g).join(' ');
     $('meta-time').textContent = t('updated', { date: fmtDate(m.updated_at) });
-    $('btn-pin').textContent = m.pinned ? t('unpin') : t('pin');
-    $('btn-pin').setAttribute('aria-pressed', m.pinned);
-    $('btn-lock').textContent = m.locked ? t('lockOff') : t('lockOn');
-    $('btn-lock').setAttribute('aria-pressed', !!m.locked);
+    face('btn-pin', 'pin', m.pinned ? t('unpin') : t('pin'));
+    face('btn-lock', 'lock', m.locked ? t('lockOff') : t('lockOn'));
+    fit();
     renderRelated(m);
+  }
+
+  // 편집 화면 버튼의 그림과 이름 (좁아서 이름을 숨겨도 읽히게 title도)
+  function face(id, icon, label) {
+    const b = $(id);
+    if (b.title === label) return;
+    b.replaceChildren(Look.icon(icon, 22), Object.assign(document.createElement('span'), { textContent: label }));
+    b.title = label;
+    b.setAttribute('aria-label', label);
+  }
+  // 폰: ⋯ 하나에 모두, 꾸미기 12개는 [Aa] 안에. PC: 모두 밖으로 꺼내고, 자리가 모자라면 이름을 숨기거나 [Aa] 안으로
+  function fit() {
+    const pc = !narrow.matches, head = document.querySelector('.editor-head'), tools = $('form-tools'), panel = $('tool-font').lastElementChild;
+    const grid = tools.querySelector('.fmt-grid');
+    const put = (parent, kid, before) => { if (kid.parentElement !== parent) parent.insertBefore(kid, before); };
+    face('btn-ai', 'send', t('aiSend'));
+    face('form-other', 'forms', t(pc ? 'otherFormShort' : 'otherForm'));
+    face('form-look', 'pen', t('lookTitle')); // 그림은 FormView.paint가 메모의 아이콘으로 바꿈
+    face('btn-move', 'folder', t(pc ? 'folderShort' : 'moveToFolder'));
+    face('btn-delete', 'trash', t('delete'));
+    $('tool-more').hidden = pc;
+    put(pc ? head : $('tool-more'), $('acts'), null);
+    if (pc) put(tools, $('form-other'), $('form-next')); else put($('acts'), $('form-other'), $('form-look'));
+    const spread = on => {
+      document.body.classList.toggle('spread', on);
+      if (on) put($('toolbar'), grid, $('tool-font')); else put(panel, grid, panel.firstChild);
+    };
+    spread(pc);
+    if (pc && tools.scrollWidth > tools.clientWidth) spread(false);
+    head.classList.remove('tight');
+    head.classList.toggle('tight', pc && head.scrollWidth > head.clientWidth);
   }
 
   // 작성 중 비슷한 메모 + 이 메모를 링크한 메모(백링크)
@@ -349,8 +294,8 @@
     $('related').hidden = !shown;
   }
 
-  // 폰에서 지금 글을 양식의 칸으로 볼 수 있으면 그 칸들, 아니면 null (지운 양식으로 쓴 메모도 칸으로)
-  const formOf = m => (narrow.matches && m?.template_id && Api.all('templates').find(x => x.id === m.template_id)) || null;
+  // 지금 글을 양식의 칸으로 볼 수 있으면 그 칸들, 아니면 null (지운 양식으로 쓴 메모도 칸으로)
+  const formOf = m => (m?.template_id && Api.all('templates').find(x => x.id === m.template_id)) || null;
   function openDoc() {
     const tpl = formOf(current());
     return tpl && Form.open(tpl.content, $('content').value, tpl.name);
@@ -358,18 +303,15 @@
   function hideForm() {
     FormView.hide();
     $('memo-pane').removeAttribute('style');
-    document.querySelector('.editor-head').prepend($('form-back'), $('toolbar'));
-    document.body.classList.remove('form-open', 'live-open');
+    document.body.classList.remove('form-open', 'live-open', 'viewing');
     tintBar();
   }
 
-  // 폰의 자유 메모: 쓰는 곳에서 바로 꾸며짐 (live-md.js). 저장은 늘 $('content')의 글로
+  // 자유 메모: 쓰는 곳에서 바로 꾸며짐 (live-md.js). 저장은 늘 $('content')의 글로
   const liveOn = () => document.body.classList.contains('live-open');
   let liveId = null; // live에 담긴 메모
   function showLive(m) {
     const live = $('live');
-    FormView.hide();
-    FormView.paint(Look.ofMemo(m, formOf(m)));
     $('form-next').textContent = t('formDone');
     if (liveId === m.id && live.value === $('content').value) return; // 그대로면 커서·되돌리기를 지킴
     if (liveId !== m.id) $('memo-pane').scrollTop = 0;
@@ -377,27 +319,24 @@
     live.value = $('content').value;
   }
 
+  // 'edit' = 칸이나 바로 꾸며지는 글, 'view' = 표·그림까지 보이는 읽기 화면 (Ctrl+E, 돌아올 때는 [편집])
   function setMode(next, focus = true) {
-    const doc = openDoc(), free = narrow.matches && !doc;
-    mode = free ? 'edit' : next; // 폰의 자유 메모는 [보기]가 없음
-    const edit = mode === 'edit';
-    if (!doc && !free) { ui.mode = mode; saveUi(); }
-    if (edit && (doc || free)) {
-      const m = current();
-      document.body.classList.toggle('live-open', free);
-      if (free) showLive(m);
-      else FormView.show(doc, Look.ofMemo(m, formOf(m)), md => { $('content').value = md; scheduleSave(); });
-      $('form-tools').prepend($('toolbar')); // 글꼴·서식 도구는 아래 줄로
-      document.body.classList.add('form-open');
-      tintBar();
-    } else hideForm();
-    $('content').hidden = !edit || !!doc || free;
-    $('btn-mode').hidden = free;
-    $('toolbar').hidden = !edit;
+    mode = next;
+    const m = current(), edit = mode === 'edit', doc = edit ? openDoc() : null, free = edit && !doc, body = document.body.classList;
+    body.add('form-open');
+    body.toggle('live-open', free);
+    body.toggle('viewing', !edit);
+    if (doc) FormView.show(doc, Look.ofMemo(m, formOf(m)), md => { $('content').value = md; $('btn-ai').disabled = false; scheduleSave(); });
+    else { FormView.hide(); FormView.paint(Look.ofMemo(m, formOf(m))); }
+    if (free) showLive(m);
+    body.toggle('no-look', !$('memo-pane').style.background);
+    $('btn-ai').disabled = !doc && !$('content').value.trim();
     $('preview').hidden = edit;
-    $('btn-mode').textContent = edit ? t('view') : t('edit');
+    $('btn-edit').hidden = edit;
+    tintBar();
+    fit();
     if (!edit) renderPreview();
-    else if (focus && !doc) $(free ? 'live' : 'content').focus();
+    else if (focus && free) $('live').focus();
   }
 
   function renderPreview() {
@@ -449,6 +388,7 @@
     flushSave();
     if (ui.currentId !== id) dropIfEmpty(ui.currentId);
     ui.currentId = id;
+    mode = 'edit';
     saveUi();
     renderEditor(); renderList(); renderTags();
     showEditor(true);
@@ -474,12 +414,12 @@
     try { m = Api.create({ content, title: Search.titleOf(content), tags: Search.extractTags(content), folder_id: filters.folder, template_id: templateId }); }
     catch { toast(t('storageFull')); return; }
     ui.currentId = m.id;
-    ui.mode = 'edit';
+    mode = 'edit';
     saveUi();
     renderTags(); renderList(); renderEditor();
     showEditor(true);
-    if (narrow.matches && templateId) return m; // 양식으로 만든 메모는 키보드 없이 전체부터 (앱과 같음)
-    const ta = $(liveOn() ? 'live' : 'content');
+    if (templateId) return m; // 커서는 useTemplate이
+    const ta = $('live');
     ta.focus();
     ta.setSelectionRange(ta.value.length, ta.value.length);
     return m;
@@ -511,7 +451,7 @@
   const deleteMemo = () => { if (current()) removeMemo(ui.currentId); };
 
   function applyFormat(kind) {
-    const ta = FormView.doc ? FormView.target : $(liveOn() ? 'live' : 'content');
+    const ta = FormView.doc ? FormView.target : $('live');
     if (!ta) return; // 체크 칸만 있는 양식
     const s = ta.selectionStart, e = ta.selectionEnd, sel = ta.value.slice(s, e);
     const wrap = (a, b, ph) => {
@@ -581,8 +521,9 @@
     } else if (!newMemo(content, id)) return;
     ui.bareTpl = { id: ui.currentId, at: current().updated_at };
     saveUi();
-    if (narrow.matches) return;
-    const ta = $('content'), p = Templates.cursorPos(ta.value);
+    if (narrow.matches) return; // 폰은 키보드 없이 전체부터 (앱과 같음)
+    if (FormView.doc) return FormView.target?.focus({ preventScroll: true });
+    const ta = $('live'), p = Templates.cursorPos(ta.value);
     ta.focus();
     ta.setSelectionRange(p, p);
   }
@@ -595,20 +536,19 @@
       const bare = ui.bareTpl?.id === id && ui.bareTpl.at === Api.get(id).updated_at;
       try { Api.update(id, patch); } catch { return toast(t('storageFull')); }
       if (bare) { ui.bareTpl.at = Api.get(id).updated_at; saveUi(); } // 색만 고르고 아무것도 안 적은 새 메모는 여전히 안 남김
-      FormView.paint(look()); tintBar(); renderList();
+      FormView.paint(look()); document.body.classList.toggle('no-look', !look().color); tintBar(); renderList();
     };
     Forms.pickLook(look, set, () => set({ color: null, icon: null }));
   }
 
-  // 목록에서 Enter → 다음 항목 자동, 빈 항목에서 Enter → 목록 끝. 꾸민 글 안에서는 기호의 짝을 줄마다 맞춤
-  function continueList(e) {
-    if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
-    const ta = e.target;
-    const [from, str, to] = LiveMd.enter(ta.value, ta.selectionStart, ta.selectionEnd);
-    if (str === '\n') return; // 보통 엔터는 브라우저가 (되돌리기가 안 끊기게)
-    e.preventDefault();
-    ta.setRangeText(str, from, to, 'end');
-    scheduleSave();
+  // AI에게 보내기: 메모 전체를 md 글로 복사하거나 .md 파일로. 어떤 메모든 언제나 (양식 메모는 아직 비운 제목 대신 양식 이름)
+  function sendAi() {
+    flushSave();
+    const m = current(); if (!m) return;
+    const content = FormView.doc?.titledMd ?? $('content').value;
+    Forms.sendAi(content,
+      () => download(new Blob([Importer.toMarkdown({ ...m, content })], { type: 'text/markdown' }), Importer.fileName(Search.titleOf(content) || t('untitled')) + '.md'),
+      () => navigator.clipboard.writeText(content).then(() => toast(t('aiCopied')), () => toast(t('aiCopyFailed'))));
   }
 
   function download(blob, name) {
@@ -628,11 +568,9 @@
 
   // ---------- 이벤트 ----------
   function bind() {
-    const font = d => { ui.fontScale = Math.min(1.6, Math.max(0.8, Math.round((ui.fontScale + d) * 10) / 10)); saveUi(); applyPrefs(); };
-    $('btn-new').onclick = () => newMemo();
+    const font = d => { ui.fontScale = Math.min(1.6, Math.max(0.8, Math.round((ui.fontScale + d) * 10) / 10)); saveUi(); applyPrefs(); fit(); };
     $('btn-back').onclick = goBack;
-    // 검색은 폴더와 상관없이 전체에서 → 검색어를 치면 [전체]로
-    $('search').oninput = e => { filters.query = e.target.value; if (filters.query.trim() && !narrow.matches) filters.folder = null; renderList(); };
+    $('search').oninput = e => { filters.query = e.target.value; renderList(); };
     $('search').onkeydown = e => {
       if (e.key !== 'Enter' || e.isComposing) return;
       const first = $('memo-list').querySelector('.memo-item');
@@ -649,27 +587,25 @@
     for (const id of ['f-from', 'f-to', 'f-source']) $(id).onchange = readFilters;
     $('f-reset').onclick = () => { $('f-from').value = ''; $('f-to').value = ''; $('f-source').value = ''; readFilters(); };
 
-    $('content').oninput = scheduleSave;
-    $('content').addEventListener('keydown', continueList);
     LiveMd.attach($('live'), link => {
       $('live-link').hidden = !link;
       $('live-link').onclick = () => (link.memo ? openTitled(link.memo) : window.open(link.url, '_blank', 'noopener'));
       if (link) $('live-link').textContent = t('linkOpen', { name: [...link.name].length > 24 ? [...link.name].slice(0, 24).join('') + '…' : link.name });
     });
-    $('live').addEventListener('input', () => { $('content').value = $('live').value; scheduleSave(); });
+    $('live').addEventListener('input', () => { $('content').value = $('live').value; $('btn-ai').disabled = !$('live').value.trim(); scheduleSave(); });
     document.querySelector('.form-bar').addEventListener('mousedown', e => { if (liveOn()) e.preventDefault(); }); // 도구·링크 버튼을 눌러도 커서와 키보드가 그대로
-    // 도구함(글꼴 · 서식): 하나를 열면 다른 하나는 닫힘, 바깥을 누르면 닫힘
-    const tools = [$('tool-font'), $('tool-md'), $('tool-more')];
-    $('tool-more').querySelector('.menu-panel').addEventListener('click', e => { if (e.target.closest('button')) $('tool-more').open = false; });
+    // [Aa]와 ⋯: 하나를 열면 다른 하나는 닫힘, 바깥을 누르면 닫힘
+    const tools = [$('tool-font'), $('tool-more')];
+    $('acts').addEventListener('click', e => { if (e.target.closest('button')) $('tool-more').open = false; });
     tools.forEach(d => d.addEventListener('toggle', () => {
       if (!d.open) return;
       tools.forEach(o => { if (o !== d) o.open = false; });
-      if (d.id === 'tool-font' && !narrow.matches) Object.keys(FONTS).forEach(loadFont); // 폰트 이름을 그 폰트 모양으로 미리 보여 줌
+      if (d.id === 'tool-font' && document.body.classList.contains('spread')) Object.keys(FONTS).forEach(loadFont); // 폰트 이름을 그 폰트 모양으로 미리 보여 줌
     }));
     document.addEventListener('click', e => tools.forEach(d => { if (!d.contains(e.target)) d.open = false; }));
     $('toolbar').onclick = e => {
       const more = e.target.closest('#tool-more-font');
-      if (more) { // 폰: 글꼴과 크기는 펼칠 때만 (글꼴 파일도 그때 받음)
+      if (more) { // 글꼴과 크기는 펼칠 때만 (글꼴 파일도 그때 받음)
         more.setAttribute('aria-expanded', $('tool-font').classList.toggle('more'));
         return Object.keys(FONTS).forEach(loadFont);
       }
@@ -682,20 +618,24 @@
       tools.forEach(d => { d.open = false; });
       applyFormat(b.dataset.fmt);
     };
-    const openForms = () => Templates.open(useTemplate, () => newMemo());
-    $('btn-tpl').onclick = openForms;
-
-    $('btn-mode').onclick = () => { flushSave(); setMode(mode === 'edit' ? 'view' : 'edit'); };
-    FormView.init({ onDone: goBack, onOther: openForms, onLook: pickLook });
+    const toggleMode = () => { flushSave(); setMode(mode === 'edit' ? 'view' : 'edit'); };
+    $('btn-edit').onclick = toggleMode;
+    $('btn-back').append(Look.icon('down'));
+    $('tool-more').firstElementChild.append(Look.icon('more'));
+    $('btn-ai').onclick = sendAi;
+    $('form-other').onclick = () => Forms.open(useTemplate, () => newMemo());
+    $('form-look').onclick = pickLook;
+    FormView.init(goBack);
     Forms.init(tintBar);
-    narrow.addEventListener('change', () => { flushSave(); if (current()) renderEditor(); }); // 칸 화면은 폰에서만
+    narrow.addEventListener('change', () => { flushSave(); if (current()) showEditor(true); fit(); tintBar(); });
+    addEventListener('resize', fit);
+    fit();
     $('btn-pin').onclick = () => { if (current()) togglePin(ui.currentId); };
     $('btn-move').onclick = () => { if (current()) moveToFolder(ui.currentId); };
     // 밀어서 열린 버튼 줄은 다른 곳을 누르면 닫힘
     document.addEventListener('pointerdown', e => { if (openRow && !openRow.contains(e.target)) closeRow(); });
     Folders.init();
     Trash.init({ onChange: () => { renderList(); renderTags(); }, isHidden, toast });
-    $('btn-trash').onclick = () => Trash.open();
     Home.init({ ui, saveUi, filters, narrow, visible, isHidden, displayTitle, swipeRow, renderList, renderTags, newMemo: () => newMemo(), useTemplate, goBack,
       editForms: () => Forms.open(useTemplate, () => newMemo(), true) });
     Api.onFoldersChange(() => { renderList(); renderMeta(); });
@@ -711,12 +651,6 @@
       await Lock.openSettings({ lockedCount });
       renderEditor(); renderList(); renderTags();
     };
-    $('btn-export').onclick = () => {
-      flushSave();
-      const m = current(); if (!m) return;
-      download(new Blob([Importer.toMarkdown(m)], { type: 'text/markdown' }), Importer.fileName(displayTitle(m)) + '.md');
-    };
-
     // 보기 모드: 체크박스 토글, [[메모 링크]] 이동(없으면 새로 만듦)
     $('preview').addEventListener('change', e => {
       if (e.target.type !== 'checkbox') return;
@@ -793,7 +727,8 @@
       ui.lang = I18n.lang === 'ko' ? 'en' : 'ko';
       saveUi();
       await I18n.load(ui.lang);
-      applyPrefs(); Home.layout(); renderTags(); renderList(); renderEditor();
+      document.querySelectorAll('.editor [title]').forEach(b => { if (!b.dataset.i18nTitle) b.title = ''; }); // 버튼 이름을 새 언어로 다시
+      applyPrefs(); fit(); Home.layout(); renderTags(); renderList(); renderEditor();
     };
 
     // 파일 끌어다 놓기로 가져오기
@@ -804,10 +739,9 @@
     document.addEventListener('keydown', e => {
       const mod = e.ctrlKey || e.metaKey;
       const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) || document.activeElement.isContentEditable;
-      if (narrow.matches && ((mod && e.code === 'KeyK') || (e.key === '/' && !typing))) { e.preventDefault(); if (!document.body.classList.contains('show-editor')) Home.setSearching(true); }
+      if ((mod && e.code === 'KeyK') || (e.key === '/' && !typing)) { e.preventDefault(); if (!narrow.matches || !document.body.classList.contains('show-editor')) Home.setSearching(true); }
       else if (e.altKey && e.code === 'KeyN') { e.preventDefault(); newMemo(); }
-      else if ((mod && e.code === 'KeyK') || (e.key === '/' && !typing)) { e.preventDefault(); $('search').focus(); $('search').select(); }
-      else if (mod && e.code === 'KeyE' && current() && !isHidden(current())) { e.preventDefault(); flushSave(); setMode(mode === 'edit' ? 'view' : 'edit'); }
+      else if (mod && e.code === 'KeyE' && current() && !isHidden(current())) { e.preventDefault(); toggleMode(); }
       else if (e.key === 'Escape' && !document.querySelector('dialog[open]')) { // 대화상자 닫기용 Esc는 대화상자만 닫음
         if (document.activeElement === $('search') && $('search').value) { $('search').value = ''; filters.query = ''; renderList(); }
         else if (Home.searching) Home.setSearching(false);
@@ -823,7 +757,7 @@
       if (!Lock.isUnlocked()) return;
       Lock.relock();
       renderList(); renderTags();
-      if (current()?.locked) renderEditor(); // 잠기지 않은 메모는 커서 위치 유지
+      if (current()?.locked) { $('panel').close(); renderEditor(); } // AI에게 보내기 창에도 글이 보임. 잠기지 않은 메모는 커서 위치 유지
     });
 
     // 다른 탭에서 변경 → 반영 (입력 중인 칸은 덮어쓰지 않음)
@@ -831,7 +765,7 @@
       const m = current();
       // 칸 화면은 글이 같거나 곧 저장될 글이 있으면 그대로 둠 (다시 그리면 커서와 한글 조합이 끊김)
       const keep = FormView.doc ? dirty || m?.content.replace(/\r\n?/g, '\n') === $('content').value
-        : liveOn() ? dirty || document.activeElement === $('live') : document.activeElement === $('content');
+        : liveOn() && (dirty || document.activeElement === $('live'));
       if (m && keep) renderMeta(); else renderEditor();
       renderList(); renderTags();
     });
@@ -862,7 +796,7 @@
     // PC: 마지막 작성 중 메모 복원, 없거나 잠긴 메모면 바로 빈 메모 커서
     if (!current() || current().locked) return newMemo();
     showEditor(true);
-    if (ui.mode === 'edit') $('content').focus();
+    if (liveOn()) $('live').focus();
   }
 
   init();

@@ -1,4 +1,4 @@
-// 폰: 양식 메모를 칸으로 쓰는 화면 (앱 form_view.dart와 같은 모양, design/v2/SPEC.md 03·04). 글의 원문은 Form.open이 지킴
+// 양식 메모를 칸으로 쓰는 화면 (앱 form_view.dart와 같은 모양, design/v2/SPEC.md 03·04). 글의 원문은 Form.open이 지킴
 const FormView = (() => {
   const t = (k, v) => I18n.t(k, v);
   const $ = id => document.getElementById(id);
@@ -70,7 +70,7 @@ const FormView = (() => {
     Look.paint(pane, look);
     pane.style.setProperty('--look', pane.style.background);
     pane.style.setProperty('--on', pane.style.color);
-    $('form-look').replaceChildren(Look.glyph(look.icon, 26));
+    $('form-look').firstChild?.replaceWith(Look.glyph(look.icon, 22));
   }
   // look = { color, icon }, onChange(md) = 고칠 때마다
   function show(d, look, onChange) {
@@ -103,14 +103,11 @@ const FormView = (() => {
     pane.scrollBy({ top: top - pane.clientHeight * 0.3, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }
 
-  // onDone = [다 썼어요], onOther = 다른 양식으로 쓰기, onLook = 아이콘과 색 바꾸기
-  function init({ onDone, onOther, onLook }) {
+  // onDone = [다 썼어요]
+  function init(onDone) {
     done = onDone;
     $('form-back').append(Look.icon('down'));
-    $('form-other').append(Look.icon('forms', 24));
     $('form-back').onclick = onDone;
-    $('form-other').onclick = onOther;
-    $('form-look').onclick = onLook;
     $('form-next').onclick = next;
     $('form-title').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); nextText(e.target); } };
     // 폰 브라우저는 키보드가 떠도 화면 높이가 그대로 → 가려진 만큼(--kb) 아래 줄을 올림. 두 손가락으로 키운 화면은 빼고

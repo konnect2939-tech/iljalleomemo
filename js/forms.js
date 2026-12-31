@@ -1,4 +1,4 @@
-// 폰: 양식 펼치기 · 관리(순서 끌기) · 만들기/고치기 · 아이콘과 색 (앱 templates.dart와 같은 모양, design/v2/SPEC.md 02·14·15·16)
+// 양식 펼치기 · 관리(순서 끌기) · 만들기/고치기 · 아이콘과 색 (앱 templates.dart와 같은 모양, design/v2/SPEC.md 02·14·15·16)
 const Forms = (() => {
   const t = (k, v) => I18n.t(k, v);
   const $ = id => document.getElementById(id);
@@ -33,6 +33,20 @@ const Forms = (() => {
   function save(run) {
     try { run(); return true; }
     catch { panel(t('storageFull'), button('pill dark tall', closePanel, '', t('close'))); return false; }
+  }
+
+  // AI에게 보내기: 나갈 글을 먼저 보여 줌 (md 기호는 흐리게, 제목 줄은 굵게. 앱 memo.dart _pickSend와 같음). 글자로만 넣음
+  const MARKS = /(^#{1,6} |^\s*(?:[-*+]|\d+\.) (?:\[[ xX]\] )?|^> ?|^---$|\*\*|~~|<\/?(?:mark|u)>|\[\[|\]\])/;
+  function sendAi(md, onMd, onCopy) {
+    const box = el('div', 'ai-md', ...md.split('\n').map(line => {
+      const row = el('div', /^#{1,6} /.test(line) ? 'head' : '', ...line.split(MARKS).map((s, i) => (i % 2 ? el('i', '', s) : s)));
+      if (!line) row.append(el('br'));
+      return row;
+    }));
+    box.tabIndex = 0; // 긴 글을 키보드로도 스크롤
+    panel(t('aiSend'), text(t('aiInfo')), box, el('div', 'panel-row',
+      button('pill tall grow', () => { closePanel(); onMd(); }, '', t('aiMd')),
+      button('pill dark tall grow', () => { closePanel(); onCopy(); }, '', Look.icon('copy', 21), t('aiCopy'))));
   }
 
   // 색과 아이콘. get() = 지금 모양, onChange(바꾼 것만) = 고를 때마다, onReset이 없으면 [되돌리기]도 없음
@@ -247,7 +261,7 @@ const Forms = (() => {
     $('fe-share').onclick = share;
     $('fe-look').onclick = () => pickLook(() => editing.look, v => { editing.look = { ...editing.look, ...v }; paintEdit(); });
     $('form-edit').addEventListener('close', () => { tintBar(); draw(); });
-    $('panel').onclick = e => { if (e.target === $('panel') && e.clientY < $('panel').getBoundingClientRect().top) closePanel(); }; // 바깥(어두운 곳)
+    $('panel').onclick = e => { if (Look.outside(e, $('panel'))) closePanel(); };
     content.onfocus = () => { editing.typed = true; };
     content.oninput = grow;
     content.addEventListener('beforeinput', e => {
@@ -264,5 +278,5 @@ const Forms = (() => {
     Api.onTemplatesChange(draw);
   }
 
-  return { init, open, pickLook, layout };
+  return { init, open, pickLook, sendAi, layout };
 })();
