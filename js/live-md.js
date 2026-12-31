@@ -10,20 +10,29 @@ const LiveMd = (() => {
   // 괄호 순서대로 [모양, 앞쪽 기호의 글자 수, 안에도 꾸밈이 있을 수 있나]
   const KINDS = [null, ['code', 1], ['b', 2, true], ['s', 2, true], ['u', 3, true], ['mark', 6, true], ['i', 1, true], ['link', 2], ['link', 1, true], ['link', 0]];
 
-  // 조각 = [모양, 글]. 이어 붙이면 늘 원문과 같음. 'm' = 커서가 없는 줄에서 숨기는 기호
-  function inline(text, cls = '') {
-    const out = [], put = (c, s) => { if (s) out.push([c, s]); };
+  // 한 줄의 꾸밈을 차례로: 기호까지 [start, end), 기호 안쪽 [a, b)
+  function* marks(text) {
     const re = new RegExp(INLINE);
-    let at = 0, m;
+    let m;
     while ((m = re.exec(text))) {
       const g = KINDS.findIndex((k, i) => k && m[i] != null), prev = text[m.index - 1] || '';
       if ((g === 6 && /[*\w]/.test(prev)) || (g === 8 && prev === '!')) { re.lastIndex = m.index + 1; continue; }
-      const [kind, skip, nest] = KINDS[g], a = m.index + skip, b = a + m[g].length, c = `${cls} ${kind}`.trim();
-      put(cls, text.slice(at, m.index));
-      put('m', text.slice(m.index, a));
-      if (nest) out.push(...inline(m[g], c)); else put(c, m[g]);
-      put('m', text.slice(b, re.lastIndex));
-      at = re.lastIndex;
+      const [kind, skip, nest] = KINDS[g], a = m.index + skip;
+      yield { kind, nest, start: m.index, a, b: a + m[g].length, end: re.lastIndex };
+    }
+  }
+
+  // 조각 = [모양, 글]. 이어 붙이면 늘 원문과 같음. 'm' = 커서가 없는 줄에서 숨기는 기호
+  function inline(text, cls = '') {
+    const out = [], put = (c, s) => { if (s) out.push([c, s]); };
+    let at = 0;
+    for (const { kind, nest, start, a, b, end } of marks(text)) {
+      const c = `${cls} ${kind}`.trim();
+      put(cls, text.slice(at, start));
+      put('m', text.slice(start, a));
+      if (nest) out.push(...inline(text.slice(a, b), c)); else put(c, text.slice(a, b));
+      put('m', text.slice(b, end));
+      at = end;
     }
     put(cls, text.slice(at));
     return out;
@@ -43,13 +52,41 @@ const LiveMd = (() => {
     return { cls: '', parts: inline(line) };
   }
 
-  // 엔터: 목록이면 다음 항목, 빈 항목이면 목록 끝 (memo.js continueList와 같은 규칙) → [바꿀 시작 자리, 넣을 글]
-  function enter(text, s) {
-    const ls = text.lastIndexOf('\n', s - 1) + 1, line = s ? text.slice(ls, s) : '';
-    const m = line.match(/^(\s*)([-*+]|\d+\.)\s(\[[ xX]\]\s)?/);
-    if (!m) return [s, '\n'];
-    if (line.trim() === m[0].trim()) return [ls, ''];
-    return [s, `\n${m[1]}${/^\d/.test(m[2]) ? `${parseInt(m[2], 10) + 1}.` : m[2]} ${m[3] ? '[ ] ' : ''}`];
+  // 꾸민 글 안에서 줄을 나눌 때 (앱 live_md.dart splitMarks와 같은 규칙): 짝이 두 줄로 갈라지면 기호가 글자로 보임
+  // 끝·처음이면 기호 밖에서, 가운데면 앞줄에서 닫고 다음 줄에서 다시 엶 → [앞줄 끝, 다음 줄 시작, 닫는 기호, 여는 기호]
+  function splitMarks(line, at) {
+    for (const [o, c] of [['**', '**'], ['~~', '~~'], ['<u>', '</u>'], ['<mark>', '</mark>']]) {
+      if (line.slice(0, at).endsWith(o) && line.slice(at).startsWith(c)) return [at - o.length, at + c.length, '', '']; // 안이 빈 기호는 지움
+    }
+    const around = [];
+    for (let from = 0, to = line.length, x; (x = [...marks(line.slice(from, to))].find(k => from + k.start < at && at < from + k.end));) {
+      around.unshift({ kind: x.kind, start: from + x.start, a: from + x.a, b: from + x.b, end: from + x.end });
+      if (!x.nest) break;
+      to = from + x.b; from += x.a;
+    }
+    let pos = at, close = '', open = '';
+    for (const x of around) { // 안쪽부터
+      if (!close && !line.slice(x.a, pos).trim()) pos = x.start;
+      else if (!close && !line.slice(pos, x.b).trim()) pos = x.end;
+      else if (x.kind === 'link') return [at, at, '', '']; // 링크는 둘로 나눌 수 없음
+      else { close += line.slice(x.b, x.end); open = line.slice(x.start, x.a) + open; }
+    }
+    if (!close) return [pos, pos, '', ''];
+    return [line.slice(0, pos).trimEnd().length, line.length - line.slice(pos).trimStart().length, close, open]; // `**글 **`은 굵게가 아님
+  }
+
+  // 엔터 ([s, e) = 고른 글): 목록이면 다음 항목, 빈 항목이면 목록 끝 → [바꿀 시작 자리, 넣을 글, 바꿀 끝 자리]. 커서는 넣은 글 뒤
+  function enter(text, s, e = s, list = s === e) {
+    const ls = s ? text.lastIndexOf('\n', s - 1) + 1 : 0, le = (text + '\n').indexOf('\n', e);
+    const before = text.slice(ls, s), line = before + text.slice(e, le), at = s - ls;
+    const m = list && before.match(/^(\s*)([-*+]|\d+\.)\s(\[[ xX]\]\s)?/);
+    if (m && before.trim() === m[0].trim()) return [ls, '', e];
+    const next = m ? `${m[1]}${/^\d/.test(m[2]) ? `${parseInt(m[2], 10) + 1}.` : m[2]} ${m[3] ? '[ ] ' : ''}` : '';
+    const code = text.slice(0, ls).split('\n').filter(l => FENCE.test(l)).length % 2;
+    const [a, b, close, open] = code ? [at, at, '', ''] : splitMarks(line, at);
+    // 바꿀 자리는 늘 커서를 품게 (커서가 기호 밖으로 옮겨 가도)
+    const from = Math.min(a, at), to = Math.max(b, at);
+    return [ls + from, `${line.slice(from, a)}${close}\n${next}${open}${line.slice(b, to)}`, e + to - at];
   }
 
   // 줄의 at번째 자리에 놓인 링크 (앱 text.dart linkAt과 같은 규칙) → { memo } 또는 { url, name }, 없으면 null
@@ -204,8 +241,8 @@ const LiveMd = (() => {
       if (e.inputType === 'insertParagraph' || e.inputType === 'insertLineBreak') {
         e.preventDefault();
         readSel();
-        const [from, str] = sel[0] === sel[1] ? enter(read(), sel[0]) : [sel[0], '\n'];
-        splice(from, sel[1], str);
+        const [from, str, to] = enter(read(), ...sel);
+        splice(from, to, str);
         changed();
       } else if (e.inputType.startsWith('delete')) {
         // 줄을 넘는 지우기만 직접 함 (브라우저가 줄을 합치며 엉뚱한 모양을 남김). 줄 안의 지우기는 한글 조합 때문에 맡김

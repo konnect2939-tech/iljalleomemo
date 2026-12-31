@@ -515,6 +515,16 @@
     if (!ta) return; // 체크 칸만 있는 양식
     const s = ta.selectionStart, e = ta.selectionEnd, sel = ta.value.slice(s, e);
     const wrap = (a, b, ph) => {
+      if (sel.includes('\n')) { // 여러 줄: 줄마다 감쌈 (짝이 다른 줄에 있으면 기호가 글자로 보임). 줄 앞 기호(제목·목록·인용)와 빈 줄은 빼고
+        const out = sel.split('\n').map((l, i) => {
+          const cut = i || s === lineStart(ta.value, s) ? l.match(/^\s*(?:#{1,6} +|> ?|(?:[-*+]|\d+\.) +(?:\[[ xX]\] +)?)?/)[0].length : 0;
+          const text = l.slice(cut).trimEnd();
+          return text ? l.slice(0, cut) + a + text + b : l;
+        }).join('\n');
+        ta.setRangeText(out, s, e);
+        ta.setSelectionRange(s, s + out.length);
+        return;
+      }
       const inner = sel || ph;
       ta.setRangeText(a + inner + b, s, e);
       ta.setSelectionRange(s + a.length, s + a.length + inner.length);
@@ -590,22 +600,14 @@
     Forms.pickLook(look, set, () => set({ color: null, icon: null }));
   }
 
-  // 목록에서 Enter → 다음 항목 자동, 빈 항목에서 Enter → 목록 끝
+  // 목록에서 Enter → 다음 항목 자동, 빈 항목에서 Enter → 목록 끝. 꾸민 글 안에서는 기호의 짝을 줄마다 맞춤
   function continueList(e) {
     if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
-    const ta = e.target, s = ta.selectionStart;
-    if (s !== ta.selectionEnd) return;
-    const ls = lineStart(ta.value, s);
-    const line = ta.value.slice(ls, s);
-    const m = line.match(/^(\s*)([-*+]|\d+\.)\s(\[[ xX]\]\s)?/);
-    if (!m) return;
+    const ta = e.target;
+    const [from, str, to] = LiveMd.enter(ta.value, ta.selectionStart, ta.selectionEnd);
+    if (str === '\n') return; // 보통 엔터는 브라우저가 (되돌리기가 안 끊기게)
     e.preventDefault();
-    if (line.trim() === m[0].trim()) {
-      ta.setRangeText('', ls, s, 'end');
-    } else {
-      const marker = /^\d+\.$/.test(m[2]) ? `${parseInt(m[2], 10) + 1}.` : m[2];
-      ta.setRangeText(`\n${m[1]}${marker} ${m[3] ? '[ ] ' : ''}`, s, s, 'end');
-    }
+    ta.setRangeText(str, from, to, 'end');
     scheduleSave();
   }
 

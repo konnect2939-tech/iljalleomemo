@@ -39,7 +39,15 @@ const FormView = (() => {
       field.text = grow.dataset.text = input.value; // data-text = 글만큼 칸이 늘어나게 (css)
       changed();
     };
-    if (!cell.own) input.addEventListener('beforeinput', e => { if (e.inputType === 'insertLineBreak') { e.preventDefault(); nextText(input); } });
+    input.addEventListener('beforeinput', e => {
+      if (e.inputType !== 'insertLineBreak') return;
+      if (!cell.own) { e.preventDefault(); return nextText(input); }
+      const [from, str, to] = LiveMd.enter(input.value, input.selectionStart, input.selectionEnd, false);
+      if (str === '\n') return;
+      e.preventDefault();
+      input.setRangeText(str, from, to, 'end');
+      input.oninput();
+    });
     return { field, input, box: el('label', 'cell ' + (cell.own ? 'own' : 'item'), el('span', 'cell-name', cell.label), grow) };
   }
   function checkCell(field, changed) {
