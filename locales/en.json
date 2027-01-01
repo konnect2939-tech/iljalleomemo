@@ -4,6 +4,8 @@
   "menu": "Menu",
   "moreActions": "More (pin · lock · download · delete)",
   "back": "Back to list",
+  "gripForms": "Forms width (drag to resize · double-click to reset)",
+  "gripList": "List width (drag to resize · double-click to reset)",
   "import": "Import memos (.md / .txt)",
   "exportAll": "Export memos (.zip)",
   "exportPick": "Choose folders to export",

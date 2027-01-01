@@ -258,6 +258,7 @@
     const grid = tools.querySelector('.fmt-grid');
     // 양식 · 목록 · 메모 3칸: 메모 칸이 40rem은 남을 때 (글자를 키우면 더 넓어야 함)
     document.body.classList.toggle('cols3', pc && innerWidth >= 77.5 * parseFloat(getComputedStyle(document.documentElement).fontSize));
+    Home.fitColumns(ui);
     const put = (parent, kid, before) => { if (kid.parentElement !== parent) parent.insertBefore(kid, before); };
     face('btn-ai', 'send', t('aiSend'));
     face('form-other', 'forms', t(pc ? 'otherFormShort' : 'otherForm'));

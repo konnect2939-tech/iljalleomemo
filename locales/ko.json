@@ -4,6 +4,8 @@
   "menu": "메뉴",
   "moreActions": "더보기 (고정 · 잠금 · 내려받기 · 삭제)",
   "back": "목록으로",
+  "gripForms": "양식 칸 너비 (끌어서 조절 · 두 번 누르면 처음 너비)",
+  "gripList": "목록 칸 너비 (끌어서 조절 · 두 번 누르면 처음 너비)",
   "import": "메모 가져오기 (.md / .txt)",
   "exportAll": "메모 내보내기 (.zip)",
   "exportPick": "내보낼 폴더 고르기",

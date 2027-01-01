@@ -159,11 +159,61 @@ const Home = (() => {
     if ($('drawer').open) renderDrawer();
   }
 
+  // ---------- 3칸 화면의 너비 (rem). 끌어서 바꾼 너비는 이 기기에만 저장 ----------
+  const COL = 25, COL_MIN = 17; // 양식 칸, 목록 칸: 기본 400px, 최소 272px (더 좁으면 윗줄의 "전체"가 잘림)
+  const MEMO = 40, MEMO_MIN = 30; // 메모 칸에 남길 너비: 기본 640px, 직접 끌면 480px까지
+  // 지금 창에 맞는 두 칸의 너비. 모자라면 두 칸을 같은 비율로 줄임 (저장한 값은 그대로라 창을 키우면 돌아옴)
+  function columns(win, saved) {
+    const { forms, list } = saved ?? { forms: COL, list: COL };
+    const room = win - (saved ? MEMO_MIN : MEMO) - 2 * COL_MIN, over = forms + list - 2 * COL_MIN;
+    const k = over > room ? room / over : 1;
+    return { forms: COL_MIN + (forms - COL_MIN) * k, list: COL_MIN + (list - COL_MIN) * k };
+  }
+  // 선 하나를 옮긴 뒤의 두 칸. 양식을 넓히다 자리가 모자라면 목록이 줄어듦
+  function resizeColumn(win, from, key, to) {
+    const both = win - MEMO_MIN, max = both - (key === 'forms' ? COL_MIN : from.forms);
+    const size = Math.min(max, Math.max(COL_MIN, to));
+    return key === 'forms' ? { forms: size, list: Math.min(from.list, both - size) } : { forms: from.forms, list: size };
+  }
+  const rem = () => parseFloat(getComputedStyle(document.documentElement).fontSize);
+  function fitColumns(ui) {
+    if (!wide()) return;
+    const now = columns(innerWidth / rem(), ui.cols);
+    for (const key of ['forms', 'list']) {
+      document.body.style.setProperty(`--col-${key}`, `${now[key]}rem`);
+      const grip = $(`grip-${key}`), max = resizeColumn(innerWidth / rem(), now, key, Infinity)[key];
+      for (const [name, v] of [['min', COL_MIN], ['max', max], ['now', now[key]]]) grip.setAttribute(`aria-value${name}`, Math.round(v * rem()));
+    }
+  }
+  function initGrip(key) {
+    const grip = $(`grip-${key}`);
+    const now = () => columns(innerWidth / rem(), d.ui.cols);
+    const set = cols => { d.ui.cols = cols; dispatchEvent(new Event('resize')); }; // 창 크기가 바뀐 것과 같이 다시 맞춤
+    let start = null;
+    grip.onpointerdown = e => {
+      if (e.button) return;
+      e.preventDefault(); // 글자가 선택되지 않게
+      grip.setPointerCapture(e.pointerId);
+      start = { x: e.clientX, cols: now() };
+    };
+    grip.onpointermove = e => { if (start && e.clientX !== start.x) set(resizeColumn(innerWidth / rem(), start.cols, key, start.cols[key] + (e.clientX - start.x) / rem())); };
+    grip.onlostpointercapture = () => { start = null; d.saveUi(); };
+    const reset = () => { set(null); d.saveUi(); };
+    grip.ondblclick = reset;
+    grip.onkeydown = e => {
+      const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+      if (!step && e.key !== 'Enter') return;
+      e.preventDefault();
+      if (!step) return reset();
+      set(resizeColumn(innerWidth / rem(), now(), key, now()[key] + step));
+      d.saveUi();
+    };
+  }
+
   // ---------- 아래에 겹친 양식 종이 (맨 앞 흰 종이 = 양식 없이 쓰기). 첫 양식이 맨 위 ----------
   // 홈에 보이는 양식 수. 낮은 화면이나 큰 글자에서는 목록이 화면 절반은 남게 줄임
   function homeForms() {
-    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-    return Math.max(0, Math.min(HOME_FORMS, Math.floor((innerHeight / 2 - 5.5 * rem) / (3 * rem))));
+    return Math.max(0, Math.min(HOME_FORMS, Math.floor((innerHeight / 2 - 5.5 * rem()) / (3 * rem()))));
   }
   const wide = () => document.body.classList.contains('cols3'); // 3칸 화면 (memo.js fit). 양식 칸이 따로 있어 모두 보이고 접지 않음
   let sheetsKey = '';
@@ -322,9 +372,11 @@ const Home = (() => {
     Api.onTemplatesChange(() => d.renderList());
     addEventListener('resize', renderSheets);
     d.narrow.addEventListener('change', () => { layout(); d.renderList(); });
+    initGrip('forms');
+    initGrip('list');
     watchBack();
     layout();
   }
 
-  return { init, renderList, layout, setSearching, get searching() { return on; }, dayLabel, when, byFolder, previewOf, homeForms, backSteps, swap };
+  return { init, renderList, layout, setSearching, get searching() { return on; }, dayLabel, when, byFolder, previewOf, homeForms, backSteps, swap, fitColumns, columns, resizeColumn };
 })();

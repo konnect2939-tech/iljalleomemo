@@ -17,7 +17,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="일잘러메모">
-<link rel="stylesheet" href="css/style.css?v=161f929">
+<link rel="stylesheet" href="css/style.css?v=55ff484">
 </head>
 <body>
 <header class="topbar" id="topbar">
@@ -76,6 +76,9 @@
   </aside>
   <!-- 목록 아래에 겹친 양식 종이 -->
   <div id="sheets" class="sheets"></div>
+  <!-- 3칸 화면: 잡아서 칸 너비를 바꾸는 선 (home.js) -->
+  <div id="grip-forms" class="grip" role="separator" aria-orientation="vertical" tabindex="0" data-i18n-title="gripForms"></div>
+  <div id="grip-list" class="grip" role="separator" aria-orientation="vertical" tabindex="0" data-i18n-title="gripList"></div>
 
   <section class="editor">
     <div id="no-memo" class="empty-editor"><p data-i18n="noMemoSelected"></p></div>
@@ -304,27 +307,27 @@
 <div id="toast" class="toast" role="status" aria-live="polite"><span id="toast-msg"></span><button id="toast-action" hidden></button></div>
 
 <!-- defer: 한꺼번에 받고 적힌 순서대로 실행 (없으면 하나씩 받아서 느린 인터넷에서 오래 걸림) -->
-<script defer src="js/vendor/marked.min.js?v=161f929"></script>
-<script defer src="js/vendor/purify.min.js?v=161f929"></script>
-<script defer src="js/api.js?v=161f929"></script>
-<script defer src="js/search.js?v=161f929"></script>
-<script defer src="js/look.js?v=161f929"></script>
-<script defer src="js/form.js?v=161f929"></script>
-<script defer src="js/form-view.js?v=161f929"></script>
-<script defer src="js/live-md.js?v=161f929"></script>
-<script defer src="js/import.js?v=161f929"></script>
-<script defer src="js/i18n.js?v=161f929"></script>
-<script defer src="js/lock.js?v=161f929"></script>
-<script defer src="js/vendor/supabase.js?v=161f929"></script>
-<script defer src="js/config.js?v=161f929"></script>
-<script defer src="js/auth.js?v=161f929"></script>
-<script defer src="js/sync.js?v=161f929"></script>
-<script defer src="js/templates.js?v=161f929"></script>
-<script defer src="js/forms.js?v=161f929"></script>
-<script defer src="js/folders.js?v=161f929"></script>
-<script defer src="js/trash.js?v=161f929"></script>
-<script defer src="js/pwa.js?v=161f929"></script>
-<script defer src="js/home.js?v=161f929"></script>
-<script defer src="js/memo.js?v=161f929"></script>
+<script defer src="js/vendor/marked.min.js?v=55ff484"></script>
+<script defer src="js/vendor/purify.min.js?v=55ff484"></script>
+<script defer src="js/api.js?v=55ff484"></script>
+<script defer src="js/search.js?v=55ff484"></script>
+<script defer src="js/look.js?v=55ff484"></script>
+<script defer src="js/form.js?v=55ff484"></script>
+<script defer src="js/form-view.js?v=55ff484"></script>
+<script defer src="js/live-md.js?v=55ff484"></script>
+<script defer src="js/import.js?v=55ff484"></script>
+<script defer src="js/i18n.js?v=55ff484"></script>
+<script defer src="js/lock.js?v=55ff484"></script>
+<script defer src="js/vendor/supabase.js?v=55ff484"></script>
+<script defer src="js/config.js?v=55ff484"></script>
+<script defer src="js/auth.js?v=55ff484"></script>
+<script defer src="js/sync.js?v=55ff484"></script>
+<script defer src="js/templates.js?v=55ff484"></script>
+<script defer src="js/forms.js?v=55ff484"></script>
+<script defer src="js/folders.js?v=55ff484"></script>
+<script defer src="js/trash.js?v=55ff484"></script>
+<script defer src="js/pwa.js?v=55ff484"></script>
+<script defer src="js/home.js?v=55ff484"></script>
+<script defer src="js/memo.js?v=55ff484"></script>
 </body>
 </html>
