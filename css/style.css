@@ -54,6 +54,8 @@ body {
   font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
   letter-spacing: -0.01em; word-break: keep-all; overflow-wrap: break-word; -webkit-font-smoothing: antialiased;
 }
+/* 홈 화면 앱: 켜 둔 채 다크 모드가 바뀌면 안드로이드 크롬이 100dvh를 옛 높이로 둬서 맨 아래가 잘림 → 100% */
+@media (display-mode: standalone) { html, body { height: 100%; } }
 
 /* 버튼: 테두리 없는 회색 바탕, 누르면 살짝 작아짐 */
 button, input, textarea, select { font: inherit; color: inherit; letter-spacing: inherit; }
@@ -279,8 +281,8 @@ button.danger { color: var(--danger); }
   .swipe-actions button { min-height: 0; }
 }
 
-/* 폰: 목록 ↔ 편집 한 화면씩 */
-@media (max-width: 720px) {
+/* 폰: 목록 ↔ 편집 한 화면씩. 가로로 돌린 폰(낮은 터치 화면)도. 바꾸면 memo.js narrow와 PC 쪽 @media도 같이 */
+@media (max-width: 720px), (max-height: 500px) and (pointer: coarse) {
   body.show-editor :is(.sidebar, .sheets), body.show-editor .topbar > :not(#btn-back), body.form-open .topbar, body:not(.show-editor) :is(.editor, #btn-back) { display: none; }
   body:not(.show-editor) .toast, body:not(.show-editor) .install-hint { bottom: calc(var(--sheets-h) + 0.75rem); }
 }
@@ -300,6 +302,7 @@ body { background: var(--h-bg); color: var(--h-ink); }
 /* 윗줄 */
 .topbar { display: flex; align-items: center; padding: 0.5rem 0.625rem; padding-top: calc(0.5rem + env(safe-area-inset-top)); }
 .topbar .icon, #sort summary { flex: none; display: flex; align-items: center; justify-content: center; width: 3rem; min-height: 3rem; padding: 0; border-radius: 50%; background: transparent; }
+body:not(.cols3) #btn-new { display: none; }
 #home-title { flex: 1; min-width: 0; margin: 0 0.375rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 2rem; line-height: 2.75rem; font-weight: 800; letter-spacing: -0.04em; }
 #sort-panel, #drawer .menu-panel { background: var(--h-bar); border: 0; border-radius: 26px; padding: 0.5rem; box-shadow: 0 16px 44px rgb(18 21 28 / 0.2); }
 #sort-panel { width: 13.25rem; }
@@ -402,7 +405,7 @@ body.forms-closed :is(.sidebar, .toast, .install-hint) { --sheets-h: var(--front
 .drawer .menu summary { width: 54px; min-height: 54px; padding: 0; border-radius: 50%; background: var(--h-field); }
 .drawer .menu-panel { top: auto; bottom: calc(100% + 8px); max-height: 60dvh; overflow-y: auto; }
 .drawer .menu-panel > button { min-height: 3rem; }
-@media (max-width: 720px) { .drawer .hint, .drawer .menu-panel > hr:last-of-type { display: none; } } /* 키보드 단축키는 폰에 필요 없음 */
+@media (max-width: 720px), (max-height: 500px) and (pointer: coarse) { .drawer .hint, .drawer .menu-panel > hr:last-of-type { display: none; } } /* 키보드 단축키는 폰에 필요 없음 */
 
 /* ---------- 양식 메모를 칸으로 쓰기 (form-view.js). 기준은 design/v2/SPEC.md 03·04 ---------- */
 /* 종이 색 윗부분 + 흰 종이가 한 번에 스크롤됨. --kb = 키보드가 가린 높이, --side = 넓은 화면에서 글이 800px를 안 넘게 */
@@ -485,7 +488,8 @@ body .meta { padding-bottom: 54px; }
 .form-pill .tool-menu[open] > summary { background: var(--h-field); }
 body:not(.spread) .form-pill .tool-menu > summary > small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 #form-next { margin-left: auto; flex: 0 1 auto; min-width: 0; min-height: 48px; padding: 0 min(1.25rem, 3vw); white-space: normal; border-radius: 24px; background: var(--look); color: var(--on); font-size: 1rem; font-weight: 700; }
-.form-pill .tool-panel { position: absolute; top: auto; left: 0; right: 0; width: auto; overflow-y: auto; bottom: calc(100% + 8px); border: 0; border-radius: 26px; background: var(--h-bar); max-height: calc(100dvh - var(--kb, 0px) - 10rem); }
+.form-pill .tool-panel { position: absolute; top: auto; left: 0; right: 0; width: auto; overflow-y: auto; bottom: calc(100% + 8px); border: 0; border-radius: 26px; background: var(--h-bar); max-height: max(100dvh - var(--kb, 0px) - 10rem, min(6rem, 100dvh - var(--kb, 0px) - 5.25rem)); }
+.form-bar:has(.tool-menu[open]) { z-index: 4; } /* 가로로 돌린 폰에 키보드가 뜨면 자리가 좁아 윗줄 위까지 씀 */
 /* [Aa] 하나에 꾸미기 12개. 글꼴과 크기는 [글꼴과 크기]를 눌러야 펼쳐짐 */
 body:not(.spread) .form-pill .tool-menu:not(.more) .fmt-wide ~ :not(.fmt-wide) { display: none; }
 .fmt-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
@@ -506,8 +510,8 @@ body.form-open .toast, body.form-open .install-hint { bottom: calc(92px + env(sa
 @keyframes drawer-in { from { transform: translateX(-100%); } }
 @media (prefers-reduced-motion: reduce) { .sheet { transition: none; } .drawer[open] { animation: none; } }
 
-/* ---------- PC: 왼쪽에 목록, 오른쪽에 메모. 기준은 design/web-pc 시안 (사용자 승인 2026-12-31) ---------- */
-@media (min-width: 721px) {
+/* ---------- PC: 왼쪽에 목록, 오른쪽에 메모. 넓으면 양식 · 목록 · 메모 3칸 (.cols3, 아래) ---------- */
+@media (min-width: 721px) and (min-height: 501px), (min-width: 721px) and (pointer: fine) {
   body { display: grid; grid-template: auto minmax(0, 1fr) / clamp(18rem, 30vw, 380px) minmax(0, 1fr); }
   .layout { display: contents; }
   .banner { grid-column: 1 / -1; }
@@ -531,23 +535,15 @@ body.form-open .toast, body.form-open .install-hint { bottom: calc(92px + env(sa
   .home-row[aria-current] { background: var(--h-field); }
   .home-row[aria-current] .tile:not([style]) { background: var(--h-bg); }
 
-  /* 메모 버튼은 밖에, 이름까지. 자리가 모자라면(.tight) 그림만 */
-  .editor-head { padding: 0.5rem 0.75rem 0; }
-  .editor-head > button, .acts button { flex: none; min-height: 3rem; padding: 0 0.8125rem; border-radius: 1.5rem; gap: 7px; font-size: 0.9375rem; font-weight: 600; }
-  #btn-edit, .acts { margin-left: auto; } /* 왼쪽 자동 여백 = 오른쪽 정렬이면서 넘침을 잴 수 있음 (memo.js fit) */
-  #btn-edit:not([hidden]) ~ .acts { margin-left: 0; }
-  .acts { position: static; flex: none; flex-direction: row; align-items: center; width: auto; max-width: none; max-height: none; padding: 0; overflow: visible; background: none; color: inherit; box-shadow: none; }
-  .acts hr { display: none; }
-  .acts #btn-ai { margin-right: 6px; padding: 0 1.25rem; background: #12151C; color: #fff; }
-  .no-look .acts #btn-ai { background: var(--h-ink); color: var(--h-bg); }
-  .no-look .acts .danger { color: var(--danger); }
-  .acts .danger { color: inherit; }
-  .tight .acts button:not(#btn-ai) span { display: none; }
-  .tight .acts { flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; } /* 큰 글자에서는 두 줄 */
-  #form-title { font-size: 2rem; }
-  .form-top { padding-top: 0.25rem; padding-bottom: 1.875rem; }
+  /* 제목과 같은 줄에 [AI에게 보내기]와 ⋯만 (사용자 결정 2027-01-01). 제목은 줄 위에 겹쳐 놓아 같이 스크롤됨 */
+  .editor-head { height: 4rem; justify-content: flex-end; padding: 0 0.75rem; gap: 2px; }
+  .editor-head > button { flex: none; display: flex; align-items: center; gap: 7px; min-height: 3rem; padding: 0 1.25rem; border-radius: 1.5rem; font-size: 0.9375rem; font-weight: 600; }
+  .editor-head > #btn-ai { background: #12151C; color: #fff; }
+  .no-look .editor-head > #btn-ai { background: var(--h-ink); color: var(--h-bg); }
+  .editor-head > #btn-ai:disabled { opacity: 0.4; cursor: default; }
+  #form-title { position: relative; z-index: 4; width: calc(100% - 13rem); font-size: 2rem; }
+  .form-top { margin-top: -4rem; padding-top: 0.3125rem; padding-bottom: 1.875rem; }
   .form-cells, body .live, body .preview { padding-top: 2.125rem; }
-  body .live, body .preview { margin-top: 0.5rem; }
   .cell.item { grid-template-columns: 7rem 1fr; }
 
   /* 아래 떠 있는 줄: 꾸미기 버튼을 밖으로 (.spread) */
@@ -565,8 +561,31 @@ body.form-open .toast, body.form-open .install-hint { bottom: calc(92px + env(sa
   .spread .toolbar #tool-more-font { display: none; }
   .spread .form-pill .tool-panel { left: auto; right: 0; width: 24rem; }
   .form-pill #form-next { flex: none; }
+
+  /* 3칸: 양식 | 목록 | 메모. 앞의 두 칸은 너비가 같고 윗줄 하나를 같이 씀. 쓰기는 양식 위, 찾기는 목록 위 */
+  .cols3 { --col: 18.75rem; --sheets-h: 1rem; grid-template-columns: var(--col) var(--col) minmax(0, 1fr); }
+  .cols3 .topbar { grid-column: 1 / 3; flex-wrap: nowrap; }
+  .cols3 .sidebar { grid-column: 2; }
+  .cols3 .editor { grid-column: 3; }
+  .cols3 .toast { left: calc(50% + var(--col)); }
+  #btn-new { flex: none; display: flex; align-items: center; gap: 6px; margin-right: 0.625rem; padding: 0 0.875rem; white-space: nowrap; }
+  .cols3 #search { flex: none; width: calc(var(--col) - 4.25rem); margin: 0 0 0 0.625rem; }
+  .cols3 #home-title { font-size: 1.5rem; } /* 좁은 자리에 폴더 이름이 더 보이게 */
+  .cols3 #sort { order: 2; }
+  .cols3.spread .toolbar .fmt-grid button { min-width: 44px; } /* 1440px에서 꾸미기 12개가 다 펼쳐지게 */
+  .cols3 .topbar #btn-search { left: calc(var(--col) + 0.625rem); }
+  .cols3 .topbar #btn-search-close { right: 3.625rem; }
+  .cols3.searching .sheets, .cols3 .sheets { display: flex; flex-direction: column; align-self: stretch; height: auto; min-height: 0; overflow: hidden auto; padding-top: 0.25rem; pointer-events: auto; }
+  .cols3 .sheet { position: relative; top: auto; flex: none; margin-bottom: -28px; }
+  .cols3 .sheet-front { position: sticky; bottom: 0; flex: 1 0 4.5rem; align-items: flex-start; margin: 0; padding: 0.75rem 0.75rem 0; }
+  .cols3 .sheet-write { display: none; }
+  .cols3 .sheet-acts { flex: 1; margin: 0; }
+  .cols3 .sheet-edit { flex: 1; display: flex; align-items: center; gap: 4px; border-radius: 16px; color: var(--h-ink); font-size: 1.0625rem; }
+  .cols3 .sheet-edit:hover { background: var(--h-field); }
+  .cols3 .sheet-edit i { background: transparent; }
 }
-@media (max-width: 720px) {
+@media (pointer: coarse) { #search { font-size: max(16px, 1rem); } } /* 16px보다 작으면 아이폰이 화면을 키움 */
+@media (max-width: 720px), (max-height: 500px) and (pointer: coarse) {
   /* 윗줄의 정렬·검색. 검색은 큰 글자로 바로 쓰기 */
   body:not(.searching) #search, body.searching .topbar > :not(#search, #btn-search-close) { display: none; }
   #search { height: 3.25rem; line-height: 3rem; margin-left: 0.875rem; padding: 0; border-radius: 0; background: transparent; font-size: 2rem; font-weight: 800; letter-spacing: -0.03em; }
@@ -713,8 +732,13 @@ body.form-open .toast, body.form-open .install-hint { bottom: calc(92px + env(sa
 .ai-md .head { font-weight: 700; }
 .ai-md i { font-style: normal; font-weight: 400; color: var(--h-sub); }
 .panel .panel-row .pill:has(> svg) { display: flex; align-items: center; justify-content: center; gap: 8px; }
+/* 가로로 돌린 폰: 글을 쓰는 동안은 윗줄이 글과 같이 밀려 올라감 (키보드와 아래 줄 사이에 쓰는 칸이 보이게) */
+@media (max-height: 500px) and (pointer: coarse) {
+  .memo-pane, .form-edit { scroll-padding: 0.25rem 0 calc(var(--kb, 0px) + 5rem); }
+  :is(.memo-pane, .form-edit):has(:is(input, textarea, [contenteditable]):focus) > :is(.editor-head, .fe-head) { position: relative; }
+}
 /* PC: 판과 양식 화면은 가운데 창으로 */
-@media (min-width: 721px) {
+@media (min-width: 721px) and (min-height: 501px), (min-width: 721px) and (pointer: fine) {
   .panel { width: 520px; margin: auto; padding: 30px 28px; border-radius: 32px; }
   .panel[open] { bottom: 0; }
   .forms, .form-edit { width: 560px; height: min(860px, calc(100dvh - 3rem)); margin: auto; border-radius: 32px; }

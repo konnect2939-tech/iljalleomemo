@@ -5,7 +5,7 @@
   const UI_KEY = 'memo.v1.ui';
   const TASK_RE = /^(\s*(?:[-*+]|\d+\.)\s+\[)([ xX])(\])/gm;
   const THEMES = ['system', 'light', 'dark'];
-  const narrow = matchMedia('(max-width: 720px)');
+  const narrow = matchMedia('(max-width: 720px), (max-height: 500px) and (pointer: coarse)');
   // 메모 본문 폰트: 기본 = 기기 글꼴(내려받기 없음), 나머지는 고를 때만 받음 (오프라인이면 기본 글꼴로 보임)
   const SYSTEM_FONT = 'system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
   const FONTS = {
@@ -81,8 +81,8 @@
     $('btn-theme').textContent = `${t('theme')}: ${t('theme_' + ui.theme)}`;
     tintBar();
   }
-  // 폰 상단 상태 표시줄 색 = 지금 보이는 윗줄 색 (홈과 편집 화면, 라이트/다크가 다름). PC는 늘 왼쪽 목록 색
-  const tintBar = () => { document.querySelector('meta[name="theme-color"]').content = getComputedStyle($(narrow.matches && document.body.classList.contains('form-open') ? 'memo-pane' : 'topbar')).backgroundColor; };
+  // 폰 상단 상태 표시줄 색 = 지금 보이는 윗줄 색 (홈과 편집 화면, 라이트/다크가 다름). PC는 늘 왼쪽 목록 색. 목록 윗줄은 바탕이 없어 body 색
+  const tintBar = () => { document.querySelector('meta[name="theme-color"]').content = getComputedStyle(narrow.matches && document.body.classList.contains('form-open') ? $('memo-pane') : document.body).backgroundColor; };
   function showEditor(on) { document.body.classList.toggle('show-editor', on); tintBar(); }
 
   // ---------- 렌더링 ----------
@@ -173,7 +173,7 @@
 
   function renderList() {
     if (filters.folder && !Api.getFolder(filters.folder)) filters.folder = null; // 지운 폴더를 보고 있었으면 전체로
-    openRow = null;
+    closeRow();
     Home.renderList();
   }
 
@@ -252,18 +252,19 @@
     b.title = label;
     b.setAttribute('aria-label', label);
   }
-  // 폰: ⋯ 하나에 모두, 꾸미기 12개는 [Aa] 안에. PC: 모두 밖으로 꺼내고, 자리가 모자라면 이름을 숨기거나 [Aa] 안으로
+  // 메모 버튼은 ⋯ 안에, PC는 [AI에게 보내기]만 밖에. 꾸미기 12개는 폰은 [Aa] 안에, PC는 밖에 (자리가 모자라면 [Aa] 안으로)
   function fit() {
     const pc = !narrow.matches, head = document.querySelector('.editor-head'), tools = $('form-tools'), panel = $('tool-font').lastElementChild;
     const grid = tools.querySelector('.fmt-grid');
+    // 양식 · 목록 · 메모 3칸: 메모 칸이 40rem은 남을 때 (글자를 키우면 더 넓어야 함)
+    document.body.classList.toggle('cols3', pc && innerWidth >= 77.5 * parseFloat(getComputedStyle(document.documentElement).fontSize));
     const put = (parent, kid, before) => { if (kid.parentElement !== parent) parent.insertBefore(kid, before); };
     face('btn-ai', 'send', t('aiSend'));
     face('form-other', 'forms', t(pc ? 'otherFormShort' : 'otherForm'));
     face('form-look', 'pen', t('lookTitle')); // 그림은 FormView.paint가 메모의 아이콘으로 바꿈
-    face('btn-move', 'folder', t(pc ? 'folderShort' : 'moveToFolder'));
+    face('btn-move', 'folder', t('moveToFolder'));
     face('btn-delete', 'trash', t('delete'));
-    $('tool-more').hidden = pc;
-    put(pc ? head : $('tool-more'), $('acts'), null);
+    if (pc) put(head, $('btn-ai'), $('tool-more')); else put($('acts'), $('btn-ai'), $('acts').firstChild);
     if (pc) put(tools, $('form-other'), $('form-next')); else put($('acts'), $('form-other'), $('form-look'));
     const spread = on => {
       document.body.classList.toggle('spread', on);
@@ -271,8 +272,6 @@
     };
     spread(pc);
     if (pc && tools.scrollWidth > tools.clientWidth) spread(false);
-    head.classList.remove('tight');
-    head.classList.toggle('tight', pc && head.scrollWidth > head.clientWidth);
   }
 
   // 작성 중 비슷한 메모 + 이 메모를 링크한 메모(백링크)
@@ -551,7 +550,13 @@
       () => navigator.clipboard.writeText(content).then(() => toast(t('aiCopied')), () => toast(t('aiCopyFailed'))));
   }
 
-  function download(blob, name) {
+  // 아이폰 홈 화면 앱은 내려받기 화면에서 못 돌아옴 (WebKit 236943) → 공유 창으로 (파일에 저장 · 다른 앱으로). 공유가 거절되면 내려받기
+  async function download(blob, name) {
+    const files = [new File([blob], name, { type: blob.type })];
+    if (navigator.standalone && navigator.canShare?.({ files })) {
+      try { await navigator.share({ files }); return; }
+      catch (e) { if (e.name === 'AbortError') return; }
+    }
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = name;
@@ -568,7 +573,7 @@
 
   // ---------- 이벤트 ----------
   function bind() {
-    const font = d => { ui.fontScale = Math.min(1.6, Math.max(0.8, Math.round((ui.fontScale + d) * 10) / 10)); saveUi(); applyPrefs(); fit(); };
+    const font = d => { ui.fontScale = Math.min(1.6, Math.max(0.8, Math.round((ui.fontScale + d) * 10) / 10)); saveUi(); applyPrefs(); fit(); renderList(); };
     $('btn-back').onclick = goBack;
     $('search').oninput = e => { filters.query = e.target.value; renderList(); };
     $('search').onkeydown = e => {

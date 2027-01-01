@@ -94,9 +94,16 @@ const Home = (() => {
     if (folder) side.append(el('span', 'h-folder', Look.folderIcon(folder, 14), el('span', 'h-clip', folder.name)));
     const b = el('button', 'memo-item home-row', tile, el('span', 'h-main', title, line), side);
     b.dataset.id = m.id;
-    if (m.id === ui.currentId) b.setAttribute('aria-current', 'true'); // PC: 오른쪽에 열린 메모
     return b;
   }
+
+  // 바뀐 것만 갈아 끼움: 그대로인 줄은 화면에서 건드리지 않음 (사용자 결정 2027-01-01)
+  function swap(box, next) {
+    const keep = new Set(next);
+    [...box.children].forEach(e => { if (!keep.has(e)) e.remove(); });
+    next.forEach((e, i) => { if (box.children[i] !== e) box.insertBefore(e, box.children[i] ?? null); });
+  }
+  let drawn = new Map(); // 목록에 그려 둔 줄. 열쇠 = 그 줄에 보이는 것을 정하는 값 모두
 
   function renderList() {
     const { ui, filters } = d, all = d.visible(), folders = Api.listFolders();
@@ -109,29 +116,45 @@ const Home = (() => {
     let memos = searching ? (asked ? Search.filter(all, { ...filters, folder: null }) : []) : Search.filter(all, { folder: filters.folder });
     if (!searching && ui.sort !== 'updated') memos = memos.sort((a, b) => (b.pinned - a.pinned) || b.created_at.localeCompare(a.created_at));
 
-    const make = m => d.swipeRow(m, row(m, tpls.get(m.template_id), !filters.folder && !grouped && !searching && folders.find(f => f.id === m.folder_id), query, grouped || searching));
+    const next = new Map(), today = new Date().toDateString();
+    const reuse = (key, make) => {
+      key = JSON.stringify([key, I18n.lang, today]);
+      const e = (!next.has(key) && drawn.get(key)) || make();
+      next.set(key, e);
+      return e;
+    };
+    const make = m => {
+      const tpl = tpls.get(m.template_id), folder = !filters.folder && !grouped && !searching && folders.find(f => f.id === m.folder_id), showPin = grouped || searching;
+      return reuse([m, d.isHidden(m), tpl, folder, query, showPin, searching, ui.sort], () => d.swipeRow(m, row(m, tpl, folder, query, showPin)));
+    };
     const out = [];
     if (grouped) {
       const closed = new Set(ui.closedFolders);
       for (const g of byFolder(memos, folders)) {
         const id = g.folder?.id ?? '', open = !closed.has(id);
-        const b = button('h-group', () => { closed.delete(id) || closed.add(id); ui.closedFolders = [...closed]; d.saveUi(); d.renderList(); }, '',
-          Look.folderIcon(g.folder, 20), el('span', 'h-clip', g.folder?.name ?? t('folderNone')), el('small', '', g.memos.length), Look.icon('down', 18));
-        b.setAttribute('aria-expanded', open);
-        out.push(el('li', '', b), ...(open ? g.memos.map(make) : []));
+        out.push(reuse([g.folder, g.memos.length, open], () => {
+          const b = button('h-group', () => { const now = new Set(ui.closedFolders); now.delete(id) || now.add(id); ui.closedFolders = [...now]; d.saveUi(); d.renderList(); }, '',
+            Look.folderIcon(g.folder, 20), el('span', 'h-clip', g.folder?.name ?? t('folderNone')), el('small', '', g.memos.length), Look.icon('down', 18));
+          b.setAttribute('aria-expanded', open);
+          return el('li', '', b);
+        }), ...(open ? g.memos.map(make) : []));
       }
     } else {
       let last = null;
       for (const m of memos) {
         const label = searching ? null : m.pinned ? t('pin') : dayLabel(ui.sort === 'created' ? m.created_at : m.updated_at);
-        if (label !== last) out.push(el('li', 'h-day', last = label));
+        if (label !== last) out.push(reuse(last = label, () => el('li', 'h-day', label)));
         out.push(make(m));
       }
     }
-    $('memo-list').replaceChildren(...out);
+    swap($('memo-list'), out);
+    drawn = next;
+    // PC: 오른쪽에 열린 메모. 표시만 옮김
+    const was = $('memo-list').querySelector('[aria-current]'), now = ui.currentId && $('memo-list').querySelector(`[data-id="${CSS.escape(ui.currentId)}"]`);
+    if (was !== now) { was?.removeAttribute('aria-current'); now?.setAttribute('aria-current', 'true'); }
     $('empty-list').hidden = memos.length > 0 || (searching && !asked);
     $('empty-list').textContent = searching ? t('emptySearch') : all.length ? t('emptyFolderPhone') : t('emptyList');
-    $('home-title').textContent = Api.getFolder(filters.folder)?.name ?? t('folderAll');
+    $('home-title').title = $('home-title').textContent = Api.getFolder(filters.folder)?.name ?? t('folderAll');
     renderSheets();
     if ($('drawer').open) renderDrawer();
   }
@@ -142,8 +165,13 @@ const Home = (() => {
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
     return Math.max(0, Math.min(HOME_FORMS, Math.floor((innerHeight / 2 - 5.5 * rem) / (3 * rem))));
   }
+  const wide = () => document.body.classList.contains('cols3'); // 3칸 화면 (memo.js fit). 양식 칸이 따로 있어 모두 보이고 접지 않음
+  let sheetsKey = '';
   function renderSheets() {
-    const list = Api.listTemplates().slice(0, homeForms());
+    const list = Api.listTemplates().slice(0, wide() ? undefined : homeForms());
+    const key = JSON.stringify([list, wide(), I18n.lang, d.ui.fontScale, innerWidth, innerHeight]);
+    if (key === sheetsKey) return; // 그대로면 건드리지 않음
+    sheetsKey = key;
     const front = el('div', 'sheet sheet-front',
       button('sheet-write', () => d.newMemo(), '', el('span', 'h-clip', t('homeHint'))),
       el('div', 'sheet-acts', act('sheet-edit', 'pen', d.editForms), act('sheet-fold', 'down', toggleForms)));
@@ -159,13 +187,13 @@ const Home = (() => {
   // 동그라미 + 아래 이름. 이름은 fold가 채움
   const act = (className, icon, onclick) => button(`sheet-act ${className}`, onclick, '', el('i', '', Look.icon(icon, 22)), el('span'));
   function fold() {
-    const box = $('sheets'), forms = box.querySelectorAll('button.sheet'), shut = !!d.ui.formsClosed;
+    const box = $('sheets'), forms = box.querySelectorAll('button.sheet'), shut = !!d.ui.formsClosed && !wide();
     const edit = box.querySelector('.sheet-edit'), toggle = box.querySelector('.sheet-fold'), clip = box.querySelector('.sheet-write .h-clip');
     box.classList.toggle('folded', shut);
     document.body.classList.toggle('forms-closed', shut);
     forms.forEach(b => { b.inert = shut; });
     edit.hidden = shut && forms.length > 0; // 홈에 보일 양식이 없으면 편집만
-    toggle.hidden = !forms.length;
+    toggle.hidden = !forms.length || wide();
     // 이름이 길어 "메모 작성"이 잘리면 짧은 이름으로, 그래도 좁으면 두 줄로
     for (const short of ['', 'Short']) {
       edit.closest('.sheet-front').classList.toggle('short', !!short);
@@ -276,6 +304,8 @@ const Home = (() => {
     for (const [id, icon] of [['btn-drawer', 'menu'], ['btn-search', 'search'], ['btn-search-close', 'x']]) $(id).append(Look.icon(icon));
     $('sort').firstElementChild.append(Look.icon('sort'));
     $('menu').firstElementChild.append(Look.icon('gear'));
+    $('btn-new').prepend(Look.icon('pen', 20));
+    $('btn-new').onclick = () => d.newMemo();
     $('btn-drawer').onclick = () => { renderDrawer(); $('drawer').showModal(); };
     $('drawer').onclick = e => { if (e.target === $('drawer')) $('drawer').close(); }; // 바깥(어두운 곳)
     $('drawer').addEventListener('close', () => { $('menu').open = false; });
@@ -296,5 +326,5 @@ const Home = (() => {
     layout();
   }
 
-  return { init, renderList, layout, setSearching, get searching() { return on; }, dayLabel, when, byFolder, previewOf, homeForms, backSteps };
+  return { init, renderList, layout, setSearching, get searching() { return on; }, dayLabel, when, byFolder, previewOf, homeForms, backSteps, swap };
 })();

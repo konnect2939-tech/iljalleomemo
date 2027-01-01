@@ -94,13 +94,13 @@ const FormView = (() => {
     $('form-cells').replaceChildren();
   }
 
-  // 첫 빈칸으로 스크롤하고 커서를 둠 (체크 칸은 스크롤만). 화면 위쪽 30% 자리 → 키보드에 안 가림
+  // 첫 빈칸으로 스크롤하고 커서를 둠 (체크 칸은 스크롤만). 화면 위쪽 30% 자리 → 키보드에 안 가림. 가로로 돌린 폰은 자리가 좁아 맨 위로
   function next() {
     const row = rows.find(r => !r.field.filled);
     if (!row) return done();
     if (row.field.cell.check) document.activeElement.blur(); else row.input.focus({ preventScroll: true });
-    const pane = $('memo-pane'), top = row.box.getBoundingClientRect().top - pane.getBoundingClientRect().top;
-    pane.scrollBy({ top: top - pane.clientHeight * 0.3, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    const pane = $('memo-pane'), low = pane.clientHeight <= 500, top = (low && row.input || row.box).getBoundingClientRect().top - pane.getBoundingClientRect().top;
+    pane.scrollBy({ top: top - (low ? 4 : pane.clientHeight * 0.3), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }
 
   // onDone = [다 썼어요]
@@ -111,13 +111,16 @@ const FormView = (() => {
     $('form-next').onclick = next;
     $('form-title').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); nextText(e.target); } };
     // 폰 브라우저는 키보드가 떠도 화면 높이가 그대로 → 가려진 만큼(--kb) 아래 줄을 올림. 두 손가락으로 키운 화면은 빼고
+    // 아이폰은 키보드를 닫은 뒤에도 조금(24~82px) 가려졌다고 할 때가 있음 → 커서가 없으면 키보드만큼 클 때만
+    const typing = () => document.activeElement.isContentEditable || document.activeElement.matches('input, textarea');
     const vv = window.visualViewport;
     const fit = () => {
       const hidden = vv.scale > 1.01 ? 0 : document.body.getBoundingClientRect().bottom - vv.offsetTop - vv.height;
-      document.body.style.setProperty('--kb', `${Math.max(0, Math.round(hidden))}px`);
+      document.body.style.setProperty('--kb', `${hidden > (typing() ? 0 : 100) ? Math.round(hidden) : 0}px`);
     };
     vv?.addEventListener('resize', fit);
     vv?.addEventListener('scroll', fit);
+    if (vv) addEventListener('focusout', () => setTimeout(fit));
   }
 
   return {
