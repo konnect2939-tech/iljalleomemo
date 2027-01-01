@@ -562,6 +562,17 @@ body.form-open .toast, body.form-open .install-hint { bottom: calc(92px + env(sa
   .spread .toolbar #tool-more-font { display: none; }
   .spread .form-pill .tool-panel { left: auto; right: 0; width: 24rem; }
   .form-pill #form-next { flex: none; }
+  /* 자리가 넉넉하면 크게: 이름 14px, 그림 22px (사용자 결정 2027-01-01) */
+  .big .form-pill { min-height: 76px; border-radius: 38px; }
+  .big .form-pill #form-other, .big.spread .form-pill .tool-menu > summary, .big.spread .toolbar .fmt-grid button { min-width: 56px; min-height: 64px; padding: 0 6px; gap: 2px; border-radius: 18px; }
+  .big .form-pill #form-other span, .big.spread .toolbar small, .big .tool-panel .fmt-grid small { font-size: 0.875rem; line-height: 1.25rem; }
+  .big .form-pill #form-other span, .big.spread .toolbar small { color: var(--h-ink); }
+  .big.spread .toolbar .fmt-grid span, .big.spread .form-pill summary > span { font-size: 22px; line-height: 28px; }
+  .big:not(.spread) .form-pill .tool-menu > summary { width: 56px; min-height: 64px; font-size: 22px; }
+  .big #form-next { min-height: 64px; padding: 0 1.75rem; border-radius: 32px; font-size: 1.125rem; }
+  .big .form-pill #form-other svg { margin: 3px 0; } /* 옆 글자 그림과 같은 높이 */
+  .big:not(.spread) .form-pill .tool-panel { width: min(28rem, 100%); }
+  body.big.form-open .toast { bottom: 108px; }
 
   /* 3칸: 양식 | 목록 | 메모. 앞의 두 칸은 윗줄 하나를 같이 쓰고, 너비(--col-forms, --col-list)는 home.js가 정함. 쓰기는 양식 위, 찾기는 목록 위 */
   .cols3 { --sheets-h: 1rem; grid-template-columns: var(--col-forms) var(--col-list) minmax(0, 1fr); }
@@ -579,7 +590,7 @@ body.form-open .toast, body.form-open .install-hint { bottom: calc(92px + env(sa
   .cols3 #search { flex: none; width: calc(var(--col-list) - 4.25rem); margin: 0 0 0 0.625rem; }
   .cols3 #home-title { font-size: 1.5rem; } /* 좁은 자리에 폴더 이름이 더 보이게 */
   .cols3 #sort { order: 2; }
-  .cols3.spread .toolbar .fmt-grid button { min-width: 44px; } /* 1440px에서 꾸미기 12개가 다 펼쳐지게 */
+  .cols3.spread:not(.big) .toolbar .fmt-grid button { min-width: 44px; } /* 1440px에서 꾸미기 12개가 다 펼쳐지게 */
   .cols3 .topbar #btn-search { left: calc(var(--col-forms) + 0.625rem); }
   .cols3 .topbar #btn-search-close { right: 3.625rem; }
   .cols3.searching .sheets, .cols3 .sheets { display: flex; flex-direction: column; align-self: stretch; height: auto; min-height: 0; overflow: hidden auto; padding-top: 0.25rem; pointer-events: auto; }

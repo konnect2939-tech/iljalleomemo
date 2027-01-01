@@ -271,8 +271,11 @@
       document.body.classList.toggle('spread', on);
       if (on) put($('toolbar'), grid, $('tool-font')); else put(panel, grid, panel.firstChild);
     };
+    // PC는 크게 → 자리가 모자라면 작게 → 그래도 모자라면 [Aa] 안으로 (그때는 다시 크게)
+    const big = on => document.body.classList.toggle('big', on), full = () => tools.scrollWidth > tools.clientWidth;
+    big(pc);
     spread(pc);
-    if (pc && tools.scrollWidth > tools.clientWidth) spread(false);
+    if (pc && full()) { big(false); if (full()) { spread(false); big(true); } }
   }
 
   // 작성 중 비슷한 메모 + 이 메모를 링크한 메모(백링크)
