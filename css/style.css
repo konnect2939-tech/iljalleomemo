@@ -595,7 +595,7 @@ body.form-open .toast, body.form-open .install-hint { bottom: calc(92px + env(sa
   .cols3 .topbar #btn-search-close { right: 3.625rem; }
   .cols3.searching .sheets, .cols3 .sheets { display: flex; flex-direction: column; align-self: stretch; height: auto; min-height: 0; overflow: hidden auto; padding-top: 0.25rem; pointer-events: auto; }
   .cols3 .sheet { position: relative; top: auto; flex: none; margin-bottom: -28px; }
-  .cols3 .sheet-front { position: sticky; bottom: 0; flex: 1 0 4.5rem; align-items: flex-start; margin: 0; padding: 0.75rem 0.75rem 0; }
+  .cols3 .sheet-front { position: sticky; bottom: 0; flex: 1 0 4.5rem; align-items: flex-end; margin: 0; padding: 0.75rem; }
   .cols3 .sheet-write { display: none; }
   .cols3 .sheet-acts { flex: 1; margin: 0; }
   .cols3 .sheet-edit { flex: 1; display: flex; align-items: center; gap: 4px; border-radius: 16px; color: var(--h-ink); font-size: 1.0625rem; }
