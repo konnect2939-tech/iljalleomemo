@@ -70,12 +70,27 @@ const Home = (() => {
 
   function row(m, tpl, folder, query, showPin) {
     const { ui } = d, searching = finding, hidden = d.isHidden(m), look = Look.ofMemo(m, tpl);
+    const date = when(ui.sort === 'created' && !searching ? m.created_at : m.updated_at, searching);
+    const inFolder = () => el('span', 'h-folder', Look.folderIcon(folder, 14), el('span', 'h-clip', folder.name));
     const fields = tpl && !searching && !hidden ? Form.parse(tpl.content, m.content) : null;
     const tile = Look.paint(el('span', 'tile', Look.glyph(look.icon, 24)), look);
     const title = el('span', 'h-title', marked(el('span', 'h-clip'), d.displayTitle(m), query));
     if (showPin && m.pinned) title.append(named(el('span', 'h-mini', Look.icon('pin', 15)), t('pin')));
 
     const line = el('span', 'h-line');
+    const done = (...side) => {
+      const b = el('button', 'memo-item home-row', tile, el('span', 'h-main', title, line), ...side);
+      b.dataset.id = m.id;
+      return b;
+    };
+    // 폰: 제목 아래에 날짜 · 폴더 · 태그만, 늘 한 줄 (사용자 결정 2027-01-02). 검색은 찾은 글이 보여야 해서 아래처럼
+    if (d.narrow.matches && !searching) {
+      if (m.locked) title.append(named(el('span', 'h-mini', Look.icon('lock', 15)), t('lockOn')));
+      if (date) line.append(el('span', 'h-date', date));
+      if (folder) line.append(inFolder());
+      if (!hidden && m.tags.length) line.append(el('span', 'h-clip', m.tags.map(x => '#' + x).join(' ')));
+      return done();
+    }
     if (m.locked) line.append(named(el('span', 'h-mini', Look.icon('lock', 16)), t('lockOn')));
     const filled = fields?.filter(f => f.filled).length;
     if (fields && filled < fields.length) { // 다 채우면 숨김
@@ -90,11 +105,9 @@ const Home = (() => {
       : (query && bodyLines(plain).find(l => Search.hitRanges(l, query).length)) || previewOf(plain);
     if (second) line.append(marked(el('span', 'h-second'), second, query));
 
-    const side = el('span', 'h-side', el('span', '', when(ui.sort === 'created' && !searching ? m.created_at : m.updated_at, searching)));
-    if (folder) side.append(el('span', 'h-folder', Look.folderIcon(folder, 14), el('span', 'h-clip', folder.name)));
-    const b = el('button', 'memo-item home-row', tile, el('span', 'h-main', title, line), side);
-    b.dataset.id = m.id;
-    return b;
+    const side = el('span', 'h-side', el('span', '', date));
+    if (folder) side.append(inFolder());
+    return done(side);
   }
 
   // 바뀐 것만 갈아 끼움: 그대로인 줄은 화면에서 건드리지 않음 (사용자 결정 2027-01-01)
@@ -125,7 +138,7 @@ const Home = (() => {
     };
     const make = m => {
       const tpl = tpls.get(m.template_id), folder = !filters.folder && !grouped && !searching && folders.find(f => f.id === m.folder_id), showPin = grouped || searching;
-      return reuse([m, d.isHidden(m), tpl, folder, query, showPin, searching, ui.sort], () => d.swipeRow(m, row(m, tpl, folder, query, showPin)));
+      return reuse([m, d.isHidden(m), tpl, folder, query, showPin, searching, ui.sort, d.narrow.matches], () => d.swipeRow(m, row(m, tpl, folder, query, showPin)));
     };
     const out = [];
     if (grouped) {
@@ -353,10 +366,12 @@ const Home = (() => {
     if (!SORTS[d.ui.sort]) d.ui.sort = 'updated';
     for (const [id, icon] of [['btn-drawer', 'menu'], ['btn-search', 'search'], ['btn-search-close', 'x']]) $(id).append(Look.icon(icon));
     $('sort').firstElementChild.append(Look.icon('sort'));
-    $('menu').firstElementChild.append(Look.icon('gear'));
+    $('menu').firstElementChild.prepend(Look.icon('gear'));
     $('btn-new').prepend(Look.icon('pen', 20));
     $('btn-new').onclick = () => d.newMemo();
     $('btn-drawer').onclick = () => { renderDrawer(); $('drawer').showModal(); };
+    // 폰: 손으로 연 창은 showModal()이 첫 버튼에 :focus-visible을 켜도 테두리를 안 보임 (style.css .by-touch). 키보드를 쓰면 다시 보임
+    for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => document.documentElement.classList.toggle('by-touch', type === 'pointerdown'), true);
     $('drawer').onclick = e => { if (e.target === $('drawer')) $('drawer').close(); }; // 바깥(어두운 곳)
     $('drawer').addEventListener('close', () => { $('menu').open = false; });
     // ⚙ 안에서 고르면 서랍도 닫힘 (여러 번 누르는 글자 크기만 빼고)

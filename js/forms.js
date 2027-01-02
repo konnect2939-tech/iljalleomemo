@@ -98,19 +98,19 @@ const Forms = (() => {
     $('forms-list').replaceChildren(...list.length ? [...rows.values(), line] : [el('li', 'fs-empty', t('formsEmpty'))]);
     place();
   }
-  // 종이 자리: n = 양식 수, home = 홈에 보이는 수, area = 보이는 높이, r = 1rem. top(i) = i번째 종이의 자리
-  // 적으면 간격을 넓혀 아래로 붙이고, 많아서 좁아지면 72로 두고 스크롤 (앱 templates.dart와 같은 계산)
-  function layout(n, home, area, r) {
+  // 종이 자리: n = 양식 수, home = 홈에 보이는 수, area = 보이는 높이, r = 1rem, min = 가장 좁은 간격 (폰은 style.css --min-gap). top(i) = i번째 종이의 자리
+  // 적으면 간격을 넓혀 아래로 붙이고, 많아서 좁아지면 min으로 두고 스크롤 (앱 templates.dart와 같은 계산)
+  function layout(n, home, area, r, min = Math.max(72, 1.875 * r + 42)) {
     // 홈에 보이는 마지막 양식 아래에 점선. 펼치기·관리 둘 다 (사용자 결정, 테스트로 고정)
     const line = home > 0 && n > home ? 1.25 * r + 26 : 0;
-    const gap = Math.max(72, 1.875 * r + 42, Math.min(144, (area - line) / Math.max(1, n)));
+    const gap = Math.max(min, Math.min(144, (area - line) / Math.max(1, n)));
     const height = Math.max(area, n * gap + line), first = height - n * gap - line;
     return { line, gap, height, lineTop: first + home * gap, top: i => first + i * gap + (i >= home ? line : 0) };
   }
   function place() {
-    const r = rem(), home = Home.homeForms(), at = layout(list.length, home, $('forms-scroll').clientHeight - 28, r), { line, gap, height } = at;
+    const r = rem(), home = Home.homeForms(), box = $('forms-list'), min = parseFloat(getComputedStyle(box).getPropertyValue('--min-gap')) || undefined;
+    const at = layout(list.length, home, $('forms-scroll').clientHeight - 28, r, min), { line, gap, height } = at;
     top = at.top;
-    const box = $('forms-list');
     box.style.height = `${height + 28}px`;
     box.style.setProperty('--gap', `${gap}px`);
     box.classList.toggle('tight', gap < 30 + 3.125 * r); // 둘째 줄이 다음 종이에 반쯤 가려지면 뺌

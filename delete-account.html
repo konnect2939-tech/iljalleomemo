@@ -15,6 +15,7 @@
   section { padding: 1.5rem; background: var(--panel); border-radius: 24px; line-height: 1.65; }
   h1 { margin: 0; font-size: 1.375rem; line-height: 1.35; letter-spacing: -0.02em; }
   h2 { margin: 1.5rem 0 0.375rem; font-size: 1.0625rem; }
+  h1 + p { margin-top: 0.375rem; }
   p, ul { margin: 0; color: var(--sub); }
   ul { padding-left: 1.25rem; }
   li + li { margin-top: 0.375rem; }
@@ -25,38 +26,42 @@
 <main>
   <section>
     <h1>일잘러메모 (Iljalleomemo) 계정 삭제</h1>
+    <p>일잘러메모와 일잘러투두리스트는 계정을 함께 써요. 계정을 삭제하면 두 앱의 내용이 모두 지워져요.</p>
     <h2>직접 삭제하기</h2>
     <ul>
       <li>앱: 서랍(☰) → 설정 → 계정 관리 → 계정 삭제</li>
       <li>웹: <a href="./">일잘러메모 웹 열기</a> → 메뉴 → 로그인 / 계정 → 계정 삭제</li>
+      <li>일잘러투두리스트: <a href="https://konnect2939-tech.github.io/iljalleotodolist/">일잘러투두리스트 웹 열기</a> → 메뉴(☰) → 계정 → 계정 삭제 → 두 앱의 내용과 계정 삭제</li>
     </ul>
     <h2>메일로 요청하기</h2>
     <p>앱이나 웹에 들어갈 수 없다면, 가입한 이메일 주소로 <a href="mailto:konnect2939@gmail.com?subject=%EA%B3%84%EC%A0%95%20%EC%82%AD%EC%A0%9C%20%EC%9A%94%EC%B2%AD">konnect2939@gmail.com</a>에 "계정 삭제 요청"이라고 보내 주세요. 본인인지 확인한 뒤 지워 드려요. 비밀번호는 보내지 마세요.</p>
     <h2>지워지는 것</h2>
-    <p>로그인 계정, 서버에 저장된 메모(이전 내용 포함), 양식(템플릿), 폴더. 삭제하면 되살릴 수 없어요. 먼저 메모 내보내기로 파일을 저장해 두세요.</p>
+    <p>로그인 계정, 서버에 저장된 메모(이전 내용 포함), 양식(템플릿), 폴더, 그리고 일잘러투두리스트의 양식, 박스, 카드, 할 일, 완료 기록. 삭제하면 되살릴 수 없어요. 먼저 두 앱에서 내보내기로 파일을 저장해 두세요.</p>
     <h2>지워지지 않는 것</h2>
     <ul>
-      <li>로그인하지 않고 폰이나 브라우저에만 저장한 메모는 서버에 없어요. 앱을 지우거나 브라우저 데이터를 지우면 사라져요.</li>
-      <li>서버를 빌려 쓰는 회사(Supabase)의 접속 기록에 로그인 시각 같은 기록이 잠시 남을 수 있어요. 메모 내용은 들어 있지 않아요.</li>
-      <li>서버 사고에 대비한 암호화된 백업에는 지운 계정과 메모가 최대 30일 남았다가 자동으로 지워져요. 이 백업은 서버를 되살릴 때만 써요.</li>
+      <li>로그인하지 않고 폰이나 브라우저에만 저장한 메모와 할 일은 서버에 없어요. 앱을 지우거나 브라우저 데이터를 지우면 사라져요.</li>
+      <li>서버를 빌려 쓰는 회사(Supabase)의 접속 기록에 로그인 시각 같은 기록이 잠시 남을 수 있어요. 메모와 할 일 내용은 들어 있지 않아요.</li>
+      <li>서버 사고에 대비한 암호화된 백업에는 지운 계정과 메모, 할 일이 최대 30일 남았다가 자동으로 지워져요. 이 백업은 서버를 되살릴 때만 써요.</li>
     </ul>
   </section>
   <section lang="en">
     <h1>Delete your Iljalleomemo account</h1>
+    <p>Iljalleomemo and Iljalleotodolist use the same account. If you delete it, your data in both apps is deleted.</p>
     <h2>Delete it yourself</h2>
     <ul>
       <li>App: side menu (☰) → Settings → Account → Delete account</li>
       <li>Web: <a href="./">Open Iljalleomemo</a> → Menu → Sign in / Account → Delete account</li>
+      <li>Iljalleotodolist (in Korean): <a href="https://konnect2939-tech.github.io/iljalleotodolist/">Open Iljalleotodolist</a> → Menu (☰) → <span lang="ko">계정</span> (Account) → <span lang="ko">계정 삭제</span> (Delete account) → <span lang="ko">두 앱의 내용과 계정 삭제</span> (Delete the account and the data in both apps)</li>
     </ul>
     <h2>Ask by email</h2>
     <p>If you can't open the app or the web, send an email from the address you signed up with to <a href="mailto:konnect2939@gmail.com?subject=Account%20deletion%20request">konnect2939@gmail.com</a> with the subject "Account deletion request". We will check that it is you and then delete the account. Please don't send your password.</p>
     <h2>What is deleted</h2>
-    <p>Your login account, and the memos (including earlier versions), templates and folders saved on the server. You can't get them back. Please export your memos to a file first.</p>
+    <p>Your login account, the memos (including earlier versions), templates and folders saved on the server, and your Iljalleotodolist forms, boxes, cards, to-dos and completion records. You can't get them back. Please export your data from both apps first.</p>
     <h2>What is not deleted</h2>
     <ul>
-      <li>Memos you saved only on your phone or browser without signing in are not on the server. They are removed when you delete the app or clear your browser data.</li>
-      <li>Access logs at our server provider (Supabase) may keep records such as sign-in times for a short time. They don't contain your memos.</li>
-      <li>Encrypted backups, kept in case the server fails, may hold the deleted account and memos for up to 30 days. Then they are deleted automatically. We use them only to restore the server.</li>
+      <li>Memos and to-dos you saved only on your phone or browser without signing in are not on the server. They are removed when you delete the app or clear your browser data.</li>
+      <li>Access logs at our server provider (Supabase) may keep records such as sign-in times for a short time. They don't contain your memos or to-dos.</li>
+      <li>Encrypted backups, kept in case the server fails, may hold the deleted account, memos and to-dos for up to 30 days. Then they are deleted automatically. We use them only to restore the server.</li>
     </ul>
   </section>
 </main>

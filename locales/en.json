@@ -2,6 +2,7 @@
   "appName": "Iljalleomemo",
   "searchPlaceholder": "Search memos",
   "menu": "Menu",
+  "settings": "Settings",
   "moreActions": "More (pin · lock · download · delete)",
   "back": "Back to list",
   "gripForms": "Forms width (drag to resize · double-click to reset)",

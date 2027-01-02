@@ -11,7 +11,7 @@
   --danger: #D22030; --link: #1B64DA; --mark: #FFE58A; --toast: #333D4B;
   --shadow: 0 8px 32px rgba(0, 23, 51, 0.16);
   --r: 14px; --r-card: 20px;
-  --font-scale: 1;
+  --font-scale: 1; --m: 1rem; /* --m = 메모 글의 1rem. PC는 글자 크기 설정이 화면 전체(1rem)를, 폰은 메모 글(--m)만 키움 */
   /* 목록·쓰기 화면 (앱 디자인 v2, design/v2/SPEC.md 2번) · 폴더 색 (앱 folders.dart). -bright = 서랍, 두 모드 같음 */
   --h-bg: #F5F6F8; --h-paper: #FFFFFF; --h-ink: #12151C; --h-sub: #5A6170; --h-field: #E9ECF1; --h-mark: #FFDF70; --h-caret: #2B46E3; --h-bar: #FFFFFF; --h-bar-btn: #E9ECF1;
   --h-sheet-shadow: 0 -3px 12px rgb(0 0 0 / 0.07);
@@ -83,6 +83,7 @@ button.danger { color: var(--danger); }
 }
 .menu summary:hover { background: var(--btn-hover); }
 .menu summary::-webkit-details-marker { display: none; }
+.menu-name { display: none; } /* 폰의 서랍에서만 보임 */
 .menu-panel {
   position: absolute; right: 0; top: calc(100% + 6px); z-index: 10; width: 17rem;
   display: flex; flex-direction: column; gap: 0.25rem; padding: 0.5rem;
@@ -151,7 +152,7 @@ button.danger { color: var(--danger); }
 .filter-row button { background: var(--panel); }
 
 /* 보기: 표·그림까지 보이는 읽기 화면 */
-.preview { flex: 1 0 auto; margin: 0; font-size: 1.0625rem; line-height: 1.75; font-family: var(--memo-font, inherit); }
+.preview { flex: 1 0 auto; margin: 0; font-size: calc(1.0625 * var(--m)); line-height: 1.75; font-family: var(--memo-font, inherit); }
 
 /* 비슷한 메모 · 백링크 */
 .related { display: flex; flex-direction: column; gap: 0.4rem; }
@@ -443,7 +444,7 @@ body.forms-closed :is(.sidebar, .toast, .install-hint) { --sheets-h: var(--front
 .form-bars.all i:only-child { border-radius: 7px; }
 #form-count { margin: 0.875rem 0 0; font-size: 0.9375rem; font-weight: 600; }
 
-.form-cells { flex: 1 0 auto; padding: 1.625rem var(--side) 0; border-radius: 28px 28px 0 0; background: var(--h-paper); color: var(--h-ink); container-type: inline-size; }
+.form-cells { flex: 1 0 auto; padding: 1.625rem var(--side) 0; border-radius: 28px 28px 0 0; background: var(--h-paper); color: var(--h-ink); container-type: inline-size; font-size: var(--m); }
 .form-cells h3 { margin: 0.25rem 0 0.75rem; font-size: 1.125rem; font-weight: 700; letter-spacing: -0.03em; }
 .cell { display: block; margin-bottom: 1.125rem; }
 .cell.filled:not(:focus-within), .cell.check { margin-bottom: 0.375rem; }
@@ -455,7 +456,7 @@ body.forms-closed :is(.sidebar, .toast, .install-hint) { --sheets-h: var(--front
 .cell-grow::after { content: attr(data-text) " "; visibility: hidden; }
 .cell-grow textarea, .cell-grow::after {
   grid-area: 1 / 1; min-width: 0; width: 100%; margin: 0; padding: 15px 16px; border: 0; border-radius: 16px; overflow: hidden; resize: none; outline: none;
-  background: var(--h-field); font-family: var(--memo-font, inherit); font-size: max(16px, 1.0625rem); line-height: 1.5; font-weight: 500; letter-spacing: inherit;
+  background: var(--h-field); font-family: var(--memo-font, inherit); font-size: max(16px, 1.0625 * var(--m)); line-height: 1.5; font-weight: 500; letter-spacing: inherit;
   white-space: pre-wrap; overflow-wrap: anywhere; word-break: keep-all;
 }
 .cell-grow textarea { caret-color: var(--h-caret); }
@@ -465,7 +466,7 @@ body.forms-closed :is(.sidebar, .toast, .install-hint) { --sheets-h: var(--front
 .cell.filled:not(:focus-within) .cell-grow { margin-top: 0; }
 .cell.filled:not(:focus-within) .cell-grow > textarea, .cell.filled:not(:focus-within) .cell-grow::after { padding: 12px 0; background: transparent; min-height: 0; }
 /* 글자가 커서 옆 칸이 좁으면 항목도 이름을 위에 */
-@container (max-width: 14.5rem) { .cell.item { display: block; } .cell.item .cell-grow { margin-top: 7px; } }
+@container (max-width: 14.5em) { .cell.item { display: block; } .cell.item .cell-grow { margin-top: 7px; } }
 
 .cell-check { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 8px 0; background: transparent; text-align: left; white-space: normal; font-size: 1.0625rem; font-weight: 500; }
 .cell-check:hover { background: transparent; }
@@ -612,10 +613,10 @@ body.form-open .toast, body.form-open .install-hint { bottom: calc(92px + env(sa
 
 /* ---------- 쓰는 곳에서 바로 꾸며지는 글 (live-md.js). .on = 커서가 있는 줄, .m = 숨기는 기호. 기준은 design/v2/SPEC.md 05·06 ---------- */
 .live, .preview { padding: 1.625rem var(--side) 1.5rem; border-radius: 28px 28px 0 0; background: var(--h-paper); color: var(--h-ink); }
-.live { display: none; flex: 1 0 auto; caret-color: var(--h-caret); outline: none; font-family: var(--memo-font, inherit); font-size: max(16px, 1.0625rem); line-height: 1.75; white-space: pre-wrap; -webkit-user-select: text; user-select: text; }
-.live .h1 { font-size: 1.6875rem; line-height: 2.375rem; font-weight: 760; letter-spacing: -0.045em }
-.live .h2 { font-size: 1.3125rem; line-height: 1.9375rem; font-weight: 700; letter-spacing: -0.035em }
-.live .h3 { font-size: 1.125rem; font-weight: 700; letter-spacing: -0.03em }
+.live { display: none; flex: 1 0 auto; caret-color: var(--h-caret); outline: none; font-family: var(--memo-font, inherit); font-size: max(16px, 1.0625 * var(--m)); line-height: 1.75; white-space: pre-wrap; -webkit-user-select: text; user-select: text; }
+.live .h1 { font-size: calc(1.6875 * var(--m)); line-height: calc(2.375 * var(--m)); font-weight: 760; letter-spacing: -0.045em }
+.live .h2 { font-size: calc(1.3125 * var(--m)); line-height: calc(1.9375 * var(--m)); font-weight: 700; letter-spacing: -0.035em }
+.live .h3 { font-size: calc(1.125 * var(--m)); font-weight: 700; letter-spacing: -0.03em }
 .live .b { font-weight: 700 }
 .live .i { font-style: italic }
 .live .s { text-decoration: line-through }
@@ -629,7 +630,7 @@ body.form-open .toast, body.form-open .install-hint { bottom: calc(92px + env(sa
 .live .quote:not(.on) { padding-left: 16px }
 .live .rule:not(.on) { position: relative }
 .live .rule:not(.on)::after { content: ""; position: absolute; inset: 50% 0 auto; height: 2px; background: var(--h-field) }
-.live .ln:not(.on) .bullet::before { content: "•"; font-size: 1.0625rem; color: var(--h-ink) }
+.live .ln:not(.on) .bullet::before { content: "•"; font-size: calc(1.0625 * var(--m)); color: var(--h-ink) }
 .live .ln:not(.on) .box { padding: .6rem 0; cursor: pointer }
 .live .ln:not(.on) .box::before { content: ""; display: inline-block; width: 24px; height: 24px; margin-right: 10px; border-radius: 8px; background: var(--h-field); overflow: hidden; vertical-align: -6px; text-align: center; font-size: 15px; line-height: 24px; font-weight: 700 }
 .live .ln:not(.on) .box.done::before { content: "✓"; background: var(--look); color: var(--on) }
@@ -764,3 +765,164 @@ body.form-open .toast, body.form-open .install-hint { bottom: calc(92px + env(sa
 }
 @keyframes rise { from { transform: translateY(100%); } }
 @media (prefers-reduced-motion: reduce) { .forms[open], .panel[open] { animation: none; } .fs { transition: none; } }
+
+/* ---------- 폰: 작고 촘촘하게 (사용자 결정 2027-01-02). 크기 표는 design/v2/SPEC.md 3번. 위의 모양을 덮으므로 맨 아래에 둠 ---------- */
+@media (max-width: 720px), (max-height: 500px) and (pointer: coarse) {
+  /* 글자 크기 설정은 메모에 적은 글에만 */
+  :root { --m: calc(1rem * var(--font-scale)); font-size: 16px; }
+  .live, .live .ln:not(.on) .bullet::before, .cell-grow textarea, .cell-grow::after { font-size: max(16px, var(--m)); }
+  .preview { font-size: var(--m); }
+
+  /* iOS 26부터 홈 화면 앱의 맨 위가 뿌옇게 흐려짐. 맨 위에 폭이 꽉 차고 10px보다 높고 불투명한 고정(fixed·sticky) 줄이 있으면 그 색으로 칠함.
+     메모 화면은 .editor-head가 그 줄. https://github.com/rexdotsh/ios-pwa-top-blur */
+  .topbar { position: sticky; top: 0; z-index: 10; padding: calc(0.25rem + env(safe-area-inset-top)) 0.25rem 0.25rem; background: var(--h-bg); }
+  #home-title { margin: 0 0.25rem; font-size: 1.5rem; line-height: 2rem; }
+  #search { height: 3rem; margin-left: 0.75rem; font-size: 1.5rem; }
+  .sidebar .filters, .sidebar .tag-bar { margin: 0 1rem; }
+  .sidebar .empty { padding: 1.5rem 1rem; }
+  .h-day { padding: 0.75rem 1rem 0.25rem; }
+  .h-group { padding: 0.375rem 1rem 0; font-size: 1rem; }
+  .h-group small { font-size: 0.8125rem; }
+  .home-row { gap: 0.75rem; min-height: 58px; padding: 6px 1rem; }
+  .swipe-row { contain-intrinsic-height: auto 58px; }
+  .h-main { gap: 1px; }
+  .h-date { flex: none; white-space: nowrap; }
+  .h-line .h-folder { min-width: 0; max-width: 45%; } /* 폴더 이름이 길어도 태그가 보이게 */
+  .tile { width: 36px; height: 36px; border-radius: 11px; }
+  .tile svg { width: 20px; height: 20px; }
+  .h-title { font-size: 1rem; line-height: 1.375rem; }
+  .h-line { font-size: 0.8125rem; line-height: 1.125rem; }
+  /* 아래 흰 종이: 56 + 홈 막대 자리. 이름은 동그라미 옆에 */
+  body { --front: calc(3.5rem + env(safe-area-inset-bottom)); }
+  .sheet { padding-left: 1rem; padding-right: 1rem; border-radius: 24px 24px 0 0; font-size: 1rem; }
+  .sheet-front { padding: 0 1rem env(safe-area-inset-bottom) 0; }
+  .sheet-write { padding-left: 1rem; border-radius: 24px 0 0 0; font-size: 1rem; }
+  .sheet-acts { margin: 0; gap: 0.75rem; }
+  .sheet-act, .sheet-act:hover { display: flex; align-items: center; gap: 6px; min-width: 48px; font-size: 0.8125rem; }
+  .sheet-act i { width: 36px; height: 36px; }
+  .memo-pane { --side: max(1rem, calc((100% - 800px) / 2)); }
+
+  /* ☰ 서랍과 ⚙ 판. 메뉴(⚙ · 정렬 · ⋯)의 줄만 48이 아니라 44 (사용자 결정 2027-01-02) */
+  .drawer { width: min(65vw, 280px); border-radius: 0 20px 20px 0; padding: calc(0.5rem + env(safe-area-inset-top)) 0.5rem calc(0.25rem + env(safe-area-inset-bottom)) calc(0.5rem + env(safe-area-inset-left)); }
+  .drawer-all { min-height: 3.5rem; margin-bottom: 0.25rem; padding: 0 0.875rem; border-radius: 16px; font-size: 1.125rem; }
+  .drawer-folder { gap: 6px; min-height: 3rem; padding: 0 0 0 0.25rem; border-radius: 14px; font-size: 0.9375rem; font-weight: 600; }
+  .drawer-folder > svg { width: 26px; height: 26px; }
+  .drawer-plus { width: 26px; height: 26px; border-radius: 10px; }
+  .drawer-count { font-size: 0.8125rem; }
+  .drawer-foot { position: relative; flex-wrap: nowrap; gap: 0; padding-top: 0.25rem; }
+  .drawer-pill, .drawer .menu summary { flex: 1; flex-direction: column; gap: 2px; width: auto; min-width: 0; min-height: 3rem; padding: 0; border-radius: 14px; background: transparent; font-size: 0.8125rem; line-height: 1rem; font-weight: 600; letter-spacing: -0.03em; }
+  .drawer-foot svg { width: 20px; height: 20px; }
+  .drawer .menu { flex: 1; position: static; min-width: 0; }
+  .menu-name { display: inline; }
+  .drawer .menu-panel { left: 0; right: auto; bottom: calc(100% + 4px); width: max(100%, 13.5rem); gap: 0; }
+  .drawer .menu-panel button { min-height: 44px; padding: 0 0.75rem; font-size: 0.9375rem; }
+  .drawer .menu-panel .row { gap: 0; padding-left: 0.75rem; font-size: 0.9375rem; }
+  .drawer .menu-panel .row button { min-width: 3rem; padding: 0; background: transparent; }
+  .drawer .menu-panel hr { margin: 0.125rem 0; }
+  .drawer #btn-auth { display: none; } /* 서랍 맨 아래에 같은 버튼이 있음 */
+
+  /* 정렬 · ⋯ 메뉴 */
+  #sort-panel, #drawer .menu-panel, .acts { padding: 0.25rem; border-radius: 20px; }
+  #sort-panel { width: 10.625rem; max-width: calc(100vw - 4.5rem); gap: 0; }
+  #sort-panel button { min-height: 44px; padding: 0 0.75rem; font-size: 0.9375rem; }
+  .acts { width: 13rem; padding: 0.25rem 0; }
+  .acts button { min-height: 44px; padding: 0 1rem; font-size: 0.9375rem; }
+  .acts svg { width: 20px; height: 20px; }
+  .acts hr { width: calc(100% - 2rem); margin: 2px auto; }
+
+  /* 글 쓰는 화면 */
+  .editor-head { padding-left: 0.25rem; padding-right: 0.25rem; }
+  .acts { right: 0.25rem; }
+  .live, .preview { padding-top: 0.75rem; padding-bottom: 1rem; line-height: 1.625; }
+  .live .h1 { font-size: calc(1.5 * var(--m)); line-height: calc(2 * var(--m)); }
+  .live .h2 { font-size: calc(1.25 * var(--m)); line-height: calc(1.75 * var(--m)); }
+  .live .ln:has(.box) { padding: 5px 0; } /* 체크 상자의 누르는 자리가 옆 줄과 겹치지 않게 */
+  .live .ln:not(.on) .box { padding: 0.5rem 0; }
+  .form-top { padding-bottom: 0.875rem; }
+  #form-title { min-height: 3rem; font-size: 1.5rem; }
+  #form-count { margin-top: 0.5rem; font-size: 0.8125rem; }
+  .form-cells { padding-top: 1rem; border-radius: 24px 24px 0 0; }
+  .form-cells h3 { margin: 0.25rem 0 0.375rem; font-size: 1rem; }
+  .cell { margin-bottom: 0.625rem; }
+  .cell.filled:not(:focus-within), .cell.check { margin-bottom: 0; }
+  .cell-name { font-size: 0.8125rem; line-height: 1.125rem; }
+  .cell-grow textarea, .cell-grow::after { padding: 12px; }
+  .cell.own .cell-grow::after { min-height: calc(4.5em + 24px); }
+  .cell.own .cell-grow { margin-top: 4px; }
+  .cell-check { padding: 4px 0; font-size: 1rem; }
+  .cell-check i { width: 28px; height: 28px; }
+  .form-bar { padding-bottom: max(8px, env(safe-area-inset-bottom) - var(--kb, 0px)); }
+  .form-pill { min-height: 52px; padding: 2px; border-radius: 26px; }
+  body.form-open .toast, body.form-open .install-hint { bottom: calc(72px + env(safe-area-inset-bottom) + var(--kb, 0px)); }
+  .toast { width: max-content; max-width: calc(100vw - 2rem); } /* 긴 안내가 좁고 길게 서서 글을 가리지 않게 */
+  /* 꾸미기 판: 12개 아래에 [다른 메모 링크][글꼴과 크기]를 나란히 */
+  .form-pill .tool-panel { display: grid; grid-template-columns: 1fr 1fr; gap: 0; padding: 4px; border-radius: 20px; }
+  .tool-panel > * { grid-column: 1 / -1; }
+  .tool-panel > .fmt-wide { grid-column: auto; min-height: 48px; padding: 0 2px; text-align: center; white-space: normal; font-size: 0.8125rem; line-height: 1.125rem; }
+  .fmt-grid button { min-height: 54px; }
+
+  /* 나머지 화면. 손으로 연 창은 테두리와 ✕를 안 보임 (home.js) */
+  .by-touch dialog :focus-visible:not(input, textarea) { outline: none; }
+  .by-touch .panel .lock-close { opacity: 0; pointer-events: none; }
+  .panel { padding: 1rem 1rem calc(0.75rem + env(safe-area-inset-bottom)); border-radius: 20px 20px 0 0; }
+  .lock-dialog:not(.panel) { width: calc(100vw - 2rem); max-width: 24rem; padding: 1rem; border-radius: 20px; }
+  .lock-dialog h2 { margin: 0 3rem 0.5rem 0; font-size: 1.125rem; line-height: 1.5rem; }
+  .panel h2 { margin-right: 0; }
+  .lock-close { top: 0.25rem; right: 0.25rem; }
+  .lock-close button { min-width: 48px; padding: 0; }
+  .tpl-body, .auth-view { gap: 0.5rem; }
+  .tpl-body p, .panel .tpl-body p { font-size: 0.9375rem; line-height: 1.375rem; }
+  .panel .tpl-item, .panel .tpl-item:hover, .panel .tpl-item[aria-current="true"] { gap: 0.75rem; min-height: 3rem; font-size: 1rem; }
+  .pill.tall { min-height: 3rem; }
+  .panel .pill { padding: 0.25rem 0.5rem; font-size: 0.9375rem; line-height: 1.25rem; }
+  .ai-md { padding: 0.75rem; border-radius: 14px; line-height: 1.5; }
+  .swatches { grid-template-columns: repeat(8, 1fr); }
+  .swatches i { width: 32px; height: 32px; }
+  .icons button { min-height: 48px; border-radius: 14px; }
+  .folder-name { min-height: 3rem; padding: 0 0.75rem; border-radius: 14px; font-size: 1rem; }
+  .folder-now svg { width: 36px; height: 36px; }
+  .lock-msg { margin: 0 0 0.5rem; }
+  .lock-msg:empty { min-height: 0; margin: 0; }
+  .lock-row { padding: 0.25rem 0; }
+  .lock-dialog .hint { padding: 0.25rem 0; }
+  .auth-field { gap: 0.125rem; }
+  .auth-divider { margin: 0; }
+  .tpl-list { gap: 0.25rem; }
+  .tpl-row { gap: 0; padding: 2px 0.25rem 2px 0.75rem; }
+  .tpl-row button, .tpl-row button:hover { min-height: 48px; padding: 0 0.5rem; background: transparent; font-size: 0.8125rem; } /* 휴지통: 제목이 보이게 */
+  /* 양식 펼치기 · 관리 */
+  .forms-head { padding: calc(0.25rem + env(safe-area-inset-top)) 0.25rem 0.5rem 1rem; }
+  .forms-head h2 { min-height: 0; margin: 10px 0 0; font-size: 1.25rem; line-height: 1.75rem; }
+  .forms-head h2 small { font-size: 0.8125rem; line-height: 1.125rem; }
+  .forms-list { --min-gap: 56; }
+  .fs { border-radius: 24px 24px 0 0; }
+  .fs-main, .fs-main:hover { padding: 14px 1rem 0; }
+  .fs-main svg { width: min(48px, var(--gap) - 24px); height: min(48px, var(--gap) - 24px); }
+  .fs-text { gap: 0; }
+  .fs-text b, .manage .fs-text b, .fs-no { font-size: 1.125rem; line-height: 1.75rem; }
+  .fs-text small { font-size: 0.8125rem; line-height: 1.125rem; }
+  .manage .fs-main { gap: 0.5rem; padding: 14px 0 0 1rem; }
+  .fs-act, .tight .fs-act, .fs-grip, .tight .fs-grip { margin-top: 4px; margin-left: 4px; }
+  .forms-front { min-height: calc(4rem + env(safe-area-inset-bottom)); padding: 0 1rem env(safe-area-inset-bottom) 0; border-radius: 24px 24px 0 0; }
+  #forms-blank, #forms-blank:hover { gap: 0; padding-left: 1rem; }
+  #forms-blank b { font-size: 1.125rem; line-height: 1.5rem; }
+  #forms-blank small { font-size: 0.8125rem; line-height: 1.125rem; }
+  /* 양식 만들기 · 고치기 */
+  .fe-head { padding-left: 0.25rem; }
+  .fe-top { padding: 0 1rem 0.75rem; }
+  #fe-name { min-height: 3rem; font-size: 1.5rem; }
+  #fe-look { width: 48px; height: 48px; }
+  #fe-look svg { width: 28px; height: 28px; }
+  .fe-paper { gap: 0.375rem; padding: 0.75rem 1rem; border-radius: 24px 24px 0 0; }
+  .fe-row { font-size: 0.8125rem; line-height: 1.125rem; }
+  #fe-order { margin-bottom: 0; }
+  .fe-grow { border-radius: 14px; }
+  #fe-content, #fe-mirror { padding: 12px; line-height: 1.5; }
+  .fe-bar { padding-bottom: max(8px, env(safe-area-inset-bottom) - var(--kb, 0px)); }
+  .fe-bar > div { padding: 2px; border-radius: 26px; }
+  .fe-bar button, .fe-bar button:hover { font-size: 0.9375rem; }
+  /* 검색: 태그는 한 줄, 옆으로 밀어서 봄 */
+  .sidebar .filters summary { padding-left: 0; }
+  .sidebar .tag-bar { flex: none; flex-wrap: nowrap; margin: 0; padding: 0 1rem; overflow-x: auto; scrollbar-width: none; }
+  .tag-bar .chip { flex: none; font-size: 0.8125rem; }
+}
