@@ -730,6 +730,7 @@
       $('export-dialog').showModal();
     };
     $('btn-theme').onclick = () => { ui.theme = THEMES[(THEMES.indexOf(ui.theme) + 1) % THEMES.length]; saveUi(); applyPrefs(); };
+    $('btn-guide').onclick = () => window.open('https://pinnate-shift-676.notion.site/448a95f8b3df80818ccffa0afbae2ff4', '_blank', 'noopener'); // 사용설명서 (노션)
     $('btn-font-down').onclick = () => font(-0.1);
     $('btn-font-up').onclick = () => font(0.1);
     $('btn-lang').onclick = async () => {
